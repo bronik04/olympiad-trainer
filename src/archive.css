@@ -1,0 +1,61 @@
+.annual-archive { width: min(1080px, 100%); margin: 0 auto; padding: 32px 0 12px; }
+.archive-header, .archive-season-heading, .archive-season-heading > div { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.archive-header p { display: flex; align-items: center; gap: 9px; color: var(--red); text-transform: uppercase; letter-spacing: .09em; font-size: .67rem; font-weight: 650; }
+.archive-header p::before { content: ""; width: 22px; height: 1px; background: currentColor; }
+.archive-header h1 { margin: 7px 0 0; font-size: clamp(2.7rem, 4.85vw, 3.65rem); }
+.archive-header .filter > span, .archive-season-heading .filter > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.archive-header select, .archive-season-heading select { font-size: .875rem; }
+.archive-layout { display: grid; grid-template-columns: 204px minmax(0, 1fr); gap: 36px; margin-top: 25px; border-top: 1px solid #b9b0a0; padding-top: 23px; }
+.archive-years { align-self: start; padding-right: 18px; border-right: 1px solid var(--line); }
+.archive-years h2 { font: 600 .9rem/1.4 var(--font-text); letter-spacing: normal; margin: 2px 0 12px; }
+.archive-year-list { display: grid; gap: 1px; position: relative; }
+.archive-year { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 7px 12px; border: 0; border-left: 3px solid transparent; border-radius: 0; background: transparent; }
+.archive-year span { font: 700 1.45rem/1.16 var(--font-display); letter-spacing: -.04em; font-variant-numeric: lining-nums; }
+.archive-year small { font-size: .78rem; color: var(--muted); }
+.archive-year:hover { background: #f0eadf; }
+.archive-year[aria-pressed="true"] { color: var(--red); border-color: var(--red); background: #efe3d7; }
+.archive-season-heading > div { align-items: baseline; justify-content: flex-start; }
+.archive-season-heading h2 { font-size: clamp(2.5rem, 4.3vw, 3.2rem); font-variant-numeric: lining-nums; }
+.archive-season-heading span, .archive-length { color: var(--muted); font-size: .84rem; }
+.archive-stage h3 { display: flex; align-items: center; gap: 12px; margin: 19px 0 9px; font: 600 .9rem/1.4 var(--font-text); color: var(--muted); }
+.archive-stage h3::after { content: ""; height: 1px; flex: 1; background: var(--line); }
+.archive-papers { background: var(--paper); border: 1px solid var(--line); border-radius: 5px; }
+.archive-paper { display: grid; grid-template-columns: minmax(0, 1fr) minmax(85px, .45fr) auto; align-items: center; gap: 12px; padding: 5px 16px; min-height: 52px; }
+.archive-paper + .archive-paper { border-top: 1px solid var(--line); }
+.archive-paper small, .archive-sample small { display: block; color: var(--muted); font-size: .79rem; }
+.archive-paper .text-link, .archive-sample .text-link { font-size: .87rem; white-space: nowrap; }
+.archive-paper .text-link::after, .archive-sample .text-link::after { content: " →"; margin-left: 4px; }
+.archive-sample { margin-top: 22px; display: flex; align-items: center; gap: 14px; padding: 14px 17px; border-block: 1px solid var(--line); border-left: 3px solid var(--red); background: #eee8db; }
+.archive-sample h3 { font-size: 1.55rem; line-height: 1.16; }
+.archive-sample .text-link { margin-left: auto; }
+.archive-glyph { flex: none; display: grid; place-items: center; width: 49px; height: 49px; color: var(--ink); border: 1px solid #c7bcaa; font: 33px/1 var(--font-han);
+  background: linear-gradient(90deg, transparent calc(50% - .5px), #d5cec0 50%, transparent calc(50% + .5px)), linear-gradient(transparent calc(50% - .5px), #d5cec0 50%, transparent calc(50% + .5px)), var(--paper); }
+.archive-resume { display: inline-block; margin-top: 16px; font-size: .88rem; }
+@media (max-width: 900px) {
+  .archive-layout { grid-template-columns: 155px minmax(0, 1fr); gap: 24px; }
+}
+@media (max-width: 680px) {
+  .annual-archive { padding-top: 22px; }
+  .archive-header { align-items: end; gap: 8px; }
+  .archive-header h1 { font-size: clamp(2rem, 8vw, 2.75rem); }
+  .archive-header p { font-size: .6rem; }
+  .archive-header select, .archive-season-heading select { font-size: .8rem; padding-left: 8px; max-width: 41vw; }
+  .archive-layout { display: block; margin-top: 17px; padding-top: 12px; }
+  .archive-years { padding: 0; border: 0; }
+  .archive-years h2 { margin: 0 0 5px; font-size: .8rem; }
+  .archive-year-list { display: flex; gap: 5px; padding: 4px 3px 6px; overflow-x: auto; }
+  .archive-year { flex: none; width: auto; min-height: 40px; padding: 6px 9px; white-space: nowrap; border: 1px solid var(--line); border-radius: 4px; }
+  .archive-year span { font: 600 .83rem/1.3 var(--font-text); letter-spacing: 0; }
+  .archive-year small { display: none; }
+  .archive-season-heading { margin-top: 14px; gap: 7px; }
+  .archive-season-heading > div { gap: 6px 10px; flex-wrap: wrap; }
+  .archive-season-heading h2 { font-size: 2.45rem; }
+  .archive-stage h3 { margin: 13px 0 7px; }
+  .archive-paper { grid-template-columns: minmax(0, 1fr) auto; gap: 1px 8px; padding: 8px 10px; }
+  .archive-paper b { font-size: .92rem; }
+  .archive-paper .archive-length { grid-row: 2; }
+  .archive-paper .text-link { grid-area: 1 / 2 / 3 / 3; }
+  .archive-sample { flex-wrap: wrap; gap: 6px 10px; padding: 11px; margin-top: 15px; }
+  .archive-sample > div { flex: 1 1 170px; }
+  .archive-sample h3 { font-size: 1.35rem; }
+}

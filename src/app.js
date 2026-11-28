@@ -70,7 +70,7 @@
   function render(reset=false){
     const [route="home",id,sub,index]=path();
     const name = Object.hasOwn(pages,route) ? route : "home";
-    if (location.hash !== previousHash && (name === "archive" || name === "practice") &&
+    if (location.hash !== previousHash && name === "practice" &&
         id === "grade" && C.grades.includes(sub)) {
       Object.assign(filters[name], {grade:sub, year:"", stage:""});
     }
@@ -81,6 +81,12 @@
     }
     const focusExercise = reset || document.activeElement===document.body || !!document.activeElement?.closest(".exercise");
     main.innerHTML=pages[name](id,sub,index);
+    if (name === "archive") {
+      const selected = main.querySelector('.archive-year[aria-pressed="true"]');
+      if (selected && selected.parentElement.scrollWidth > selected.parentElement.clientWidth) {
+        selected.parentElement.scrollLeft = selected.offsetLeft - selected.parentElement.clientWidth / 2 + selected.offsetWidth / 2;
+      }
+    }
     const exercise=main.querySelector(".exercise[tabindex]");
     if (focusExercise && exercise) exercise.focus({preventScroll:true});
     else if (reset) main.focus({preventScroll:true});
@@ -101,10 +107,11 @@
     if (!el.dataset.filter) return;
     const section=path()[0] || "archive";
     if (!filters[section]) return;
-    if (el.dataset.filter === "grade" && path()[1] === "grade") {
+    if (section === "practice" && el.dataset.filter === "grade" && path()[1] === "grade") {
       history.replaceState(null, "", "#/" + section);
     }
     filters[section][el.dataset.filter]=el.value;
+    if (section === "archive") C.writeArchiveLink();
     if(section==="practice"){
       filters.practice.showFilters=!!main.querySelector(".practice-refine")?.open;
     }

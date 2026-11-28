@@ -17,36 +17,11 @@
   const stamp=p=>`${R.year(p.year)} · ${gradeName(p.grade)} · ${p.stage.toLowerCase()} этап`;
   const title=p=>`${stamp(p)} · ${p.variant || "Комплект"}`;
   const sortRuns=()=>[...runs.values()].sort((a,b)=>b.updated-a.updated);
-  const listForm=(f,section)=>[
+  const listForm=f=>[
     field("Класс","grade",C.grades.map(n=>[n,n+" класс"]),f.grade,"Все классы"),
     field("Этап","stage",["Отборочный","Заключительный"],f.stage,"Оба этапа"),
-    field("Учебный год","year",years.map(y=>[y,R.year(y)]),f.year,"Все годы"),
-    section==="archive" && Object.values(f).some(Boolean) ? button("clear-archive","Сбросить","plain") : ""
+    field("Учебный год","year",years.map(y=>[y,R.year(y)]),f.year,"Все годы")
   ].join("");
-  function paperRow(p){
-    const noAudio=p.tasks.filter(t=>t.missingAudio && !t.audioAlternative).length;
-    const draft=sortRuns().find(r=>r.mode==="exam" && r.paperId===p.id && !r.finished);
-    return `<div class="paper-row"><div><b>${h(gradeName(p.grade))}</b><small>${h(p.variant)}${p.demo && p.variant!=='Демоверсия'?' · Демоверсия':''}${noAudio?` · ${taskCount(noAudio)} без записи`:""}</small></div><span>${h(p.stage)} этап</span><span>${taskCount(p.tasks.length)}</span>${button("exam",draft?"Продолжить":"Решать","outline",p.id)}</div>`;
-  }
-  function example(){
-    const sample=allItems.find(({p,t})=>p.year==="2025-2026" && p.grade==="7–8" && /1/.test(p.variant) && String(t.number)==="2");
-    if(!sample)return "";
-    return `<aside class="example"><div class="example-line"><span>Из варианта ${R.year(sample.p.year)}</span><span>№ 2</span></div><h2>Сколько черт в иероглифе?</h2><div class="han-row" lang="zh-Hans" aria-label="填, 霓, 赚, 篇, 像">${[..."填霓赚篇像"].map(v=>`<span>${v}</span>`).join("")}</div>${button("sample","Решить задание","text-link",sample.t.id)}</aside>`;
-  }
-  pages.archive=()=>{
-    const f=filters.archive;
-    const selected=papers.filter(p=>R.matches(p,f));
-    const seasons=years.filter(y=>selected.some(p=>p.year===y));
-    const draft=sortRuns().find(r=>!r.finished);
-    return `<section class="opening"><div><h1>Варианты олимпиады</h1><p>Тренажёр ЕЛО по китайскому языку для 7–11 классов. Решайте задания прошлых лет и сверяйтесь с ключами организаторов.</p><div class="opening-actions"><a class="primary" href="#/practice">Практика по темам</a>${draft?`<a class="text-link" href="${runHref(draft.id)}">Продолжить попытку</a>`:""}</div></div>${example()}</section>
-      <section class="catalog"><div class="section-head"><h2>Архив вариантов</h2><span>${paperCount(selected.length)}</span></div><div class="filters">${listForm(f,"archive")}</div>
-      ${seasons.length ? seasons.map((y,i)=>{const group=selected.filter(p=>p.year===y);return `<details class="season" ${i===0?"open":""}><summary><strong>${R.year(y)}</strong><span>${paperCount(group.length)}</span></summary><div class="paper-list">${group.map(paperRow).join("")}</div></details>`;}).join("") : `<div class="empty">В архиве нет комплекта для выбранных условий. ${button("clear-archive","Показать все варианты","text-link")}</div>`}</section>`;
-  };
-  handlers["clear-archive"]=()=>{
-    if (C.path()[1] === "grade") history.replaceState(null, "", "#/archive");
-    filters.archive={};
-    render();
-  };
   handlers.exam=id=>{
     const p=byPaper.get(id);
     const draft=sortRuns().find(r=>r.mode==="exam" && r.paperId===id && !r.finished);
@@ -108,7 +83,7 @@
     const unavailable=groups.some(group=>!group.items.length);
     const selected=roundSelection(f.topics,groups);
     const categories=ordered([...byTopic.keys(),...f.topics.keys()]);
-    return `<section class="page-title"><h1>Практика по темам</h1><p>Отметьте одну или несколько тем. Кнопка «Виды» позволяет выбрать задания внутри каждой темы.</p></section><div class="practice-layout"><section class="topic-panel"><h2>Темы раунда</h2><details class="practice-refine" ${f.showFilters?"open":""}><summary>${h([f.grade?f.grade+" класс":"Все классы",f.stage,f.year?R.year(f.year):""].filter(Boolean).join(" · "))} · Фильтры</summary><div class="filters">${listForm(f,"practice")}</div>
+    return `<section class="page-title"><h1>Практика по темам</h1><p>Отметьте одну или несколько тем. Кнопка «Виды» позволяет выбрать задания внутри каждой темы.</p></section><div class="practice-layout"><section class="topic-panel"><h2>Темы раунда</h2><details class="practice-refine" ${f.showFilters?"open":""}><summary>${h([f.grade?f.grade+" класс":"Все классы",f.stage,f.year?R.year(f.year):""].filter(Boolean).join(" · "))} · Фильтры</summary><div class="filters">${listForm(f)}</div>
       ${incomplete ? field("Материалы для аудирования","incomplete",[["no","Только с записью или текстом"],["yes","Включая задания без записи"]],f.incomplete||"no",null):""}
       </details><div class="practice-topics"><button type="button" class="all-topics" data-do="category" data-value="" aria-pressed="${!f.topics.size}"><span>Все темы</span><small>${total}</small></button>
       ${categories.map(topic=>topicRow(topic,byTopic.get(topic)||[],f)).join("")}</div></section>
@@ -190,7 +165,7 @@
   pages.sources=()=>{
     const f=filters.sources, names=Object.keys(C.files);
     return `<section class="page-title"><h1>Источники и материалы</h1><p>${window.ELO_BANK.siteOnly ? "Задания и записи для аудирования взяты из материалов ЕЛО по китайскому языку." : "Оригинальные бланки, ответы, критерии и аудиозаписи из архива ЕЛО по китайскому языку."}</p></section><div class="sources-intro"><div><h2>Архив организаторов</h2><p><a href="https://elo.linguanet.ru/" target="_blank" rel="noopener">Сайт ЕЛО МГЛУ</a> · <a href="https://disk.yandex.ru/d/w2EN19ckpMFUZw" target="_blank" rel="noopener">Архив МГЛУ</a> · <a href="https://olimpiada.ru/activity/5003/tasks" target="_blank" rel="noopener">Олимпиада.ру</a></p></div><details><summary>Видеоразборы МГЛУ</summary><ul>${videos.map(([name,url])=>`<li><a href="${url}" target="_blank" rel="noopener">${h(name)}</a></li>`).join("")}</ul></details></div>
-    <p class="source-credit">Контуры иероглифов — Hanzi Writer Data, Make Me a Hanzi и Arphic Technology. <a href="assets/components/ARPHICPL.txt">Лицензия Arphic Public License</a>.</p>${window.ELO_BANK.siteOnly ? "" : `<h2>Материалы по годам</h2><div class="filters">${listForm(f,"sources")}</div>${years.map(y=>{
+    <p class="source-credit">Контуры иероглифов — Hanzi Writer Data, Make Me a Hanzi и Arphic Technology. <a href="assets/components/ARPHICPL.txt">Лицензия Arphic Public License</a>.</p>${window.ELO_BANK.siteOnly ? "" : `<h2>Материалы по годам</h2><div class="filters">${listForm(f)}</div>${years.map(y=>{
       const paths=names.filter(path=>{const [year,stage,grade]=path.split("/");return year===y&&R.matches({year,stage:stage.split(" ")[0],grade:grade.split(" ")[0]},f);});
       if(!paths.length)return "";
       const groups=ordered(paths.map(s=>s.split("/").slice(1,-1).join(" / ")));
