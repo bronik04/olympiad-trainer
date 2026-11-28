@@ -48,3 +48,7 @@
 .spbu-entry .primary { min-height: 46px; }
 .spbu-card:has(.spbu-pieces) .manual-response input { width: min(215px, 100%); }
 .spbu-card:has(.spbu-pieces) header { padding-bottom: 0; border-bottom: 0; }
+
+.spbu-card .resolved-sentence { font-size: clamp(1.4rem, 3vw, 2.05rem); line-height: 1.8; }
+.spbu-card .resolved-sentence mark { background: var(--sage); color: var(--jade); border-radius: 3px; padding-inline: .08em; font-weight: 700; }
+.spbu-instruction + .insertion-line { margin-top: 12px; }

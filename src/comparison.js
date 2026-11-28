@@ -72,8 +72,8 @@
       const part=t.layout.parts[i], name=labelFor(t,i);
       let caption=h(part.stem);
       if (part.insertion) {
-        const {segments,keys,word}=part.insertion;
-        const sentence=segments.map((segment,j)=>h(segment)+(j<keys.length?'<small class="compare-position">'+h(keys[j])+'</small>':"")).join("");
+        const {segments,keys,word,labels=keys}=part.insertion;
+        const sentence=segments.map((segment,j)=>h(segment)+(j<keys.length?'<small class="compare-position">'+h(labels[j])+'</small>':"")).join("");
         const target=t.layout.instruction.includes(word)?"":" （"+h(word)+"）";
         caption='<span lang="zh-Hans">'+sentence+target+'</span>';
       }

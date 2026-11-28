@@ -14,7 +14,10 @@
       /(?:число.*цифр|количество черт)/i.test(row.title) ? "number" :
       /(?:иероглифы с|порядок частей)/i.test(row.title) ? "sequence" : "";
     const part = {label: String(row.number), stem:row.pieces?.length ? "" : prompt, options, textInput:!options.length};
-    const layout = {instruction:row.title, material:row.context, stem:self ? prompt : "",
+    if (row.insertWord) {
+      part.insertion = {word:row.insertWord, segments:prompt.split(/[A-D]/), keys:options.map(choice), labels:options};
+    }
+    const layout = {instruction:row.insertWord ? "Куда вставить "+row.insertWord+"?" : row.title, material:row.context, stem:self ? prompt : "",
       parts:self || readOnly ? [] : [part], useOriginal:!!row.image};
     return {
       id:row.id, number:row.number, topic:row.topic, category:row.topic, skill:row.kind || row.title, prompt:row.prompt,

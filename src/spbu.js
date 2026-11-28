@@ -13,6 +13,8 @@
         files.filter(rel => rel.startsWith(year+"/")).sort().map(rel => "<li>"+linkFile(rel, rel.split("/").slice(1).join(" · "))+"</li>").join("")+"</ul></details>").join("") : ""}`;
   };
   C.spbuQuestion = ({t, p, run, review, route, mode, source, navigation, interactive, finish}) => {
+    const insertion = t.layout.parts[0]?.insertion;
+    const heading = insertion ? 'Куда вставить <span lang="zh-Hans">'+h(insertion.word)+'</span>?' : h(t.layout.instruction);
     const stage = p.stage === "Заключительный" ? "Финал" : "Отбор";
     const item = t.origin === "trainer" ? '<p class="answer-origin">Ответ составлен для тренажёра</p>' : "";
     const pieces = t.pieces?.length ? '<div class="spbu-pieces" lang="zh-Hans" aria-label="Графемы из бланка">'+t.pieces.map(c=>"<span>"+h(c)+"</span>").join("")+"</div>" : "";
@@ -26,7 +28,7 @@
       <header class="spbu-head"><h1>Олимпиада школьников СПбГУ</h1><span>Китайский язык</span></header>
       <div class="spbu-grid">${info}<div><div class="spbu-session lesson-top"><span>${h(mode)} · ${h(R.year(p.year))}</span>${navigation}</div>
       <article class="exercise spbu-card" aria-labelledby="exercise-title" ${review?"":'tabindex="-1"'}>
-      <header><p class="spbu-number">Задание ${h(t.number)}</p><h2 id="exercise-title">${h(t.layout.instruction)}</h2>${t.pieceHint ? '<p class="spbu-instruction">'+h(t.pieceHint)+'</p>' : ""}</header>
+      <header><p class="spbu-number">Задание ${h(t.number)}</p><h2 id="exercise-title">${heading}</h2>${t.pieceHint ? '<p class="spbu-instruction">'+h(t.pieceHint)+'</p>' : ""}</header>
       ${source ? '<div class="lesson-material">'+source+'</div>' : ""}${pieces}${item}
       <div class="interactive">${interactive}</div></article>${finish ? '<div class="lesson-foot">'+finish+'</div>' : ""}</div></div></section>`;
   };

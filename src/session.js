@@ -41,7 +41,7 @@
     return model(t).parts?.[i]?.label || t.parts?.[i]?.label || String.fromCharCode(65+i);
   }
   function opts(part) {
-    if (part.insertion) return part.insertion.keys.map(k=>({key:String(k),text:"Позиция "+k}));
+    if (part.insertion) return part.insertion.keys.map((k,i)=>({key:String(k),text:"Позиция "+(part.insertion.labels?.[i] ?? k)}));
     if (part.options?.length) return part.options.map((text,i)=>{
       const value=String(part.values?.[i] ?? i+1);
       const duplicate=part.values && part.values.filter(number=>String(number)===value).length>1;
@@ -106,7 +106,8 @@
     return `<div class="part-stem preserve">${h(text)}</div>`;
   }
   function insertionControls(t,i,value,locked,reveal,active) {
-    const {word,segments,keys}=model(t).parts[i].insertion;
+    const {word,segments,keys,labels}=model(t).parts[i].insertion;
+    if (labels && reveal) return ""; // The verdict renders the completed sentence.
     const solutions=reveal && !conflict(t,i) ? expected(t,i) : [];
     const solution=solutions.includes(String(value)) ? String(value) : solutions[0];
     const sentence=segments.map((segment,j)=>{
@@ -116,11 +117,13 @@
       const style=good?" right":chosen?(reveal && !conflict(t,i)?" mistaken":" chosen"):"";
       const shortcut=locked ? "" : ' data-shortcut="'+h(key)+'"'+(active?' aria-keyshortcuts="'+h(key)+'"':"");
       const filled=key===solution;
-      const label="Позиция "+key+(filled?" · "+word:"");
-      return text+`<button type="button" class="answer-option slot${style}" data-do="choose" data-value="${h(key)}" data-part="${i}" aria-label="${h(label)}" aria-pressed="${chosen}"${shortcut} ${locked?"disabled":""}>${filled?'<span lang="zh-Hans">'+h(word)+'</span>':h(key)}</button>`;
+      const marker=labels?.[j] ?? key;
+      const label="Позиция "+marker+(filled?" · "+word:"");
+      return text+`<button type="button" class="answer-option slot${style}" data-do="choose" data-value="${h(key)}" data-part="${i}" aria-label="${h(label)}" aria-pressed="${chosen}"${shortcut} ${locked?"disabled":""}>${filled?'<span lang="zh-Hans">'+h(word)+'</span>':h(marker)}</button>`;
     }).join("");
     const prompt=model(t).instruction.includes(word) ? "" : '<p class="insertion-word">Слово для вставки <b lang="zh-Hans">（'+h(word)+'）</b></p>';
-    return `${prompt}<div class="choices insertion-line" role="group" aria-label="Выберите место для ${h(word)}, пункт ${h(labelFor(t,i))}">${sentence}</div>`;
+    const hint=labels ? '<p class="spbu-instruction">Нажмите на букву в предложении или выберите позицию клавишей 1–4.</p>' : "";
+    return `${prompt}${hint}<div class="choices insertion-line" role="group" aria-label="Выберите место для ${h(word)}, пункт ${h(labelFor(t,i))}">${sentence}</div>`;
   }
   function controls(t,i,value,locked,reveal,active,format,canCommit) {
     const part=model(t).parts[i];
@@ -166,10 +169,11 @@
       return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${detail?'<span class="format-explanation">'+detail+'</span>':""}</p>`;
     }
     if (part.insertion) {
-      const {word,segments}=part.insertion;
+      const {word,segments,labels}=part.insertion;
       const chosen=ok ? R.normalized(value) : keys[0];
-      const resolved=segments.map((s,j)=>s+(part.insertion.keys[j]===chosen?word:"")).join("");
-      sentence='<span class="resolved-sentence" lang="zh-Hans">'+h(resolved)+'</span>';
+      const inserted=labels ? '<mark>'+h(word)+'</mark>' : h(word);
+      const resolved=segments.map((s,j)=>h(s)+(part.insertion.keys[j]===chosen?inserted:"")).join("");
+      sentence='<span class="resolved-sentence" lang="zh-Hans">'+resolved+'</span>';
     }
     return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${ok?"":`<span>Верный ответ — ${h(answer)}</span>`}${sentence}</p>`;
   }
