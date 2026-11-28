@@ -88,10 +88,10 @@
     const sharedList=m.material?.startsWith("Все пункты задания\n");
     const materialText=sharedList?m.material.slice("Все пункты задания\n".length):m.material;
     const guided=run.mode==="practice" && m.practiceFormat==="reading";
-    if(materialText)sections.push(`<details class="reading-source" open><summary>${h(m.materialTitle || (sharedList?"Все пункты задания":t.audioAlternative?"Текст аудиозаписи":/чтен|текст/i.test(t.topic+" "+m.instruction)?"Текст задания":"Материал задания"))}</summary><div class="reading-text preserve"${guided?' data-guided-passage lang="zh-Hans"':""}>${guided && !review?V.passage(materialText,currentQuotes(t,run)):h(materialText)}</div></details>`);
+    if(materialText)sections.push(`<details class="reading-source" open><summary>${h(m.materialTitle || (sharedList?"Все пункты задания":t.audioAlternative?"Текст аудиозаписи":/чтен|текст/i.test(t.topic+" "+m.instruction)?"Текст задания":"Материал задания"))}</summary><div class="reading-text preserve"${guided?' data-guided-passage lang="zh-Hans"':""}>${t.display?.gap?C.spbuGaps(materialText,t.display):guided && !review?V.passage(materialText,currentQuotes(t,run)):h(materialText)}</div></details>`);
     if((m.useOriginal && !(run.mode==="practice" && m.parts?.every(p=>p.pairContext))) || (t.mode==="self" && (t.images?.length || t.image))) {
-      const scans=images(t.images||t.image,"Фрагмент бланка задания "+t.number);
-      sections.push(`<details class="reading-source" open><summary>Фрагмент задания</summary>${scans || `<div class="reading-text preserve">${h(t.prompt)}</div>`}</details>`);
+      const scans=images(t.images||t.image,(t.display?.imageTitle || "Фрагмент бланка")+" · задание "+t.number);
+      sections.push(`<details class="reading-source" open><summary>${h(t.display?.imageTitle || "Фрагмент задания")}</summary>${scans || `<div class="reading-text preserve">${h(t.prompt)}</div>`}</details>`);
     }
     if(t.note)sections.push(`<p class="resource-note">${h(t.note)}</p>`);
     else if(t.missingAudio)sections.push('<p class="resource-note">Аудиозапись отсутствует в этом комплекте.</p>');
@@ -122,14 +122,15 @@
       return text+`<button type="button" class="answer-option slot${style}" data-do="choose" data-value="${h(key)}" data-part="${i}" aria-label="${h(label)}" aria-pressed="${chosen}"${shortcut} ${locked?"disabled":""}>${filled?'<span lang="zh-Hans">'+h(word)+'</span>':h(marker)}</button>`;
     }).join("");
     const prompt=model(t).instruction.includes(word) ? "" : '<p class="insertion-word">Слово для вставки <b lang="zh-Hans">（'+h(word)+'）</b></p>';
-    const hint=labels ? '<p class="spbu-instruction">Нажмите на букву в предложении или выберите позицию клавишей 1–4.</p>' : "";
+    const hint=labels ? '<p class="spbu-instruction">Выберите место в предложении. С клавиатуры — A–D или 1–4.</p>' : "";
     return `${prompt}${hint}<div class="choices insertion-line" role="group" aria-label="Выберите место для ${h(word)}, пункт ${h(labelFor(t,i))}">${sentence}</div>`;
   }
   function controls(t,i,value,locked,reveal,active,format,canCommit) {
     const part=model(t).parts[i];
+    if (part.fragments) return C.spbuFragments(t,i,value,locked,reveal ? expected(t,i) : [],active);
     if (part.textInput) {
       const check=canCommit?button("commit-part","Проверить","primary","",value.trim()?"":"disabled"):"";
-      return `<div class="spbu-entry"><label class="manual-response">Ваш ответ<input type="text" data-response="${i}" data-text-answer value="${h(value)}" autocomplete="off" spellcheck="false" ${locked?"readonly":""}></label>${check}</div>`;
+      return `<div class="spbu-entry"><label class="manual-response">${h(t.display?.label || "Ваш ответ")}<input type="text"${t.display?.numeric?' inputmode="numeric"':""} data-response="${i}" data-text-answer value="${h(value)}" autocomplete="off" spellcheck="false" ${locked?"readonly":""}></label>${check}</div>`;
     }
     if(part.insertion) return insertionControls(t,i,value,locked,reveal,active);
     const options=opts(part);
@@ -139,7 +140,8 @@
     const keys = reveal && !conflict(t,i) ? expected(t,i) : [];
     const compact = options.every(o=>[...o.text].length<=4);
     const count = new Set(options.map(o=>o.text)).size;
-    return `<div class="choices ${compact?"compact":""}" role="group" aria-label="Варианты ответа, пункт ${h(labelFor(t,i))}">${options.map((o,index)=>{
+    const choiceLabel = t.display ? '<p class="spbu-choice-label">Варианты ответа</p>' : "";
+    return `${choiceLabel}<div class="choices ${compact?"compact":""}" role="group" aria-label="Варианты ответа, пункт ${h(labelFor(t,i))}">${options.map((o,index)=>{
       const shortcut=locked && !active ? "" : answerKeys[index];
       const picked=String(value)===o.key;
       const good=keys.includes(o.key);
@@ -226,7 +228,7 @@
       const ungraded=!!m.practiceFormat && conflict(t,j);
       const frozen=locked || (paged && checked);
       const examGroup=exam && !review ? ` data-exam-part tabindex="-1" role="group" aria-label="Пункт ${h(labelFor(t,j))}"${j===i?' aria-current="step"':""}` : "";
-      let prompt=part.insertion?"":stem(part.stem), response;
+      let prompt=part.insertion?"":t.display?C.spbuStem(t, stem):stem(part.stem), response;
       if (format==="tone" || format==="order") {
         prompt="";
         response=F.render(format,part,formatState(step,j,part,value),frozen,value,expected(t,j));
@@ -250,7 +252,7 @@
     let body = blocks;
     if(!parts.length) {
       const old=typeof val==="string" && val && m.parts?.length;
-      body=`${m.stem?stem(m.stem):""}${old?`<div class="preserve old-prompts">${m.parts.map((p,j)=>h(labelFor(t,j)+". "+p.stem)).join("\n")}</div>`:""}${writing(t,null,val,locked)}`;
+      body=`${t.display?C.spbuStem(t, stem):m.stem?stem(m.stem):""}${old?`<div class="preserve old-prompts">${m.parts.map((p,j)=>h(labelFor(t,j)+". "+p.stem)).join("\n")}</div>`:""}${writing(t,null,val,locked)}`;
     }
     const nextTask=review ? (lastTask?`<a class="primary" href="${runHref(run.id)}">К результатам</a>`:button("review-next","Следующее задание","primary")) :
       (lastTask?button("end-last","К результатам","primary"):button("next","Следующее задание","primary"));
@@ -422,8 +424,12 @@
       if (!event.repeat) part.querySelector(".undo-fragment").click();
       return;
     }
-    if (event.key.length===1 && answerKeys.includes(event.key)) {
-      const option=part?.querySelector(`button[data-shortcut="${event.key}"]:enabled`);
+    let shortcut = event.key;
+    if (C.school === "spbu" && part?.querySelector(".spbu-fragments, .insertion-line") && /^[a-d]$/i.test(shortcut)) {
+      shortcut = String("ABCD".indexOf(shortcut.toUpperCase())+1);
+    }
+    if (shortcut.length===1 && answerKeys.includes(shortcut)) {
+      const option=part?.querySelector(`button[data-shortcut="${shortcut}"]:enabled`);
       if (!option) return;
       event.preventDefault();
       if (event.repeat) return;

@@ -9,19 +9,23 @@
     const options = row.options || [];
     const answers = (row.answers || []).map(String);
     const choice = value => options.length ? String(options.indexOf(value) + 1) : value;
-    const prompt = row.prompt === row.title ? "" : row.prompt;
+    const view = window.SpbuExercises.describe(row);
     const inputKind = /пиньинь/i.test(row.title) ? "pinyin" :
       /(?:число.*цифр|количество черт)/i.test(row.title) ? "number" :
       /(?:иероглифы с|порядок частей)/i.test(row.title) ? "sequence" : "";
-    const part = {label: String(row.number), stem:row.pieces?.length ? "" : prompt, options, textInput:!options.length};
+    const part = {label: String(row.number), stem:view.stem, options, textInput:!options.length};
     if (row.insertWord) {
-      part.insertion = {word:row.insertWord, segments:prompt.split(/[A-D]/), keys:options.map(choice), labels:options};
+      part.insertion = {word:row.insertWord, segments:row.prompt.split(/[A-D]/), keys:options.map(choice), labels:options};
     }
-    const layout = {instruction:row.insertWord ? "Куда вставить "+row.insertWord+"?" : row.title, material:row.context, stem:self ? prompt : "",
+    if (row.errorFragments) {
+      part.fragments = row.errorFragments;
+      part.options = options.map((letter, i) => letter+" · "+part.fragments[i]);
+    }
+    const layout = {instruction:view.heading, material:view.material, materialTitle:view.materialTitle, stem:self ? view.stem : "",
       parts:self || readOnly ? [] : [part], useOriginal:!!row.image};
     return {
       id:row.id, number:row.number, topic:row.topic, category:row.topic, skill:row.kind || row.title, prompt:row.prompt,
-      origin:row.origin, pieces:row.pieces, pieceHint:row.pieces?.length && /изменения|модификаци/i.test(prompt) ? "Учитывайте возможные изменения формы графем." : "", sourceOptions:readOnly ? options : null, mode:self || readOnly ? "self" : "auto",
+      origin:row.origin, display:view, pieces:row.pieces, sourceOptions:readOnly ? options : null, mode:self || readOnly ? "self" : "auto",
       parts:layout.parts.length ? [{label:part.label, answer:choice(answers[0]), accepted:answers.slice(1).map(choice), textInput:part.textInput, inputKind}] : [],
       criteria:row.criteria?.join("\n"), explanation:row.reference, image:row.image,
       missingAudio:row.missingAudio || row.origin === "unavailable", audioAlternative:row.audioAlternative,

@@ -52,3 +52,47 @@
 .spbu-card .resolved-sentence { font-size: clamp(1.4rem, 3vw, 2.05rem); line-height: 1.8; }
 .spbu-card .resolved-sentence mark { background: var(--sage); color: var(--jade); border-radius: 3px; padding-inline: .08em; font-weight: 700; }
 .spbu-instruction + .insertion-line { margin-top: 12px; }
+
+/* Give the working sentence priority over the archive heading and metadata. */
+.spbu-head h1 { font-size: clamp(1.55rem,3.3vw,2.65rem); }
+.spbu-card header h2 { font-size: clamp(1.6rem,3.1vw,2.5rem); line-height: 1.15; text-wrap: pretty; }
+.spbu-card .spbu-instruction { margin: 8px 0 0; max-width: 62ch; line-height: 1.55; }
+.spbu-card .spbu-brief { margin: 16px 0; max-width: 68ch; line-height: 1.65; }
+.spbu-card .reading-text { max-height: none; }
+.spbu-sentence { font: 500 clamp(1.22rem,2.2vw,1.55rem)/1.9 var(--font-text),"PingFang SC",sans-serif; margin: 0 0 18px; }
+.spbu-sentence mark { color: inherit; background: #eee8da; padding-inline: .08em; text-decoration: underline; text-underline-offset: .18em; }
+.spbu-gap { display: inline-block; min-width: 1.65em; height: 1.05em; margin-inline: .1em; vertical-align: -.04em; border-bottom: 2px solid #8a8171; text-align: center; line-height: 1; }
+.spbu-gap > [aria-hidden] { font: 600 .78em/1 var(--font-text); }
+.spbu-gap.current { color: #174b64; background: #e0eef2; min-width: 2em; border-color: #28607a; border-bottom-width: 3px; }
+.spbu-card .spbu-fragments { display: block; line-height: 2.45; }
+.spbu-card .spbu-fragment { display: inline-flex; align-items: baseline; vertical-align: baseline; gap: .34em; margin: .08em .12em; padding: .13em .36em; min-height: 38px; min-width: 0; font: inherit; line-height: 1.6; }
+.spbu-letter { font: 650 .68rem/1 var(--font-text); color: var(--muted); }
+.spbu-fragment:is(.right,.mistaken,.chosen) .spbu-letter { color: inherit; }
+.spbu-words, .spbu-bank ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.spbu-words { margin: 0 0 16px; font: 1.3rem/1.75 var(--font-han); }
+.spbu-words li, .spbu-bank li { border-bottom: 1px solid var(--line); }
+.spbu-bank { margin-block: 16px 0; }
+.spbu-bank > span, .spbu-ingredients dt { font-size: .85rem; color: var(--muted); }
+.spbu-bank ul { margin: 4px 0; }
+.spbu-ingredients { display: flex; flex-wrap: wrap; gap: 12px 28px; }
+.spbu-ingredients dd { margin: .25em 0; font: 1.5rem/1.5 var(--font-han); }
+.spbu-lines { list-style: none; padding: 0; margin: 0 0 16px; }
+.spbu-lines li { display: flex; align-items: baseline; gap: .75rem; padding-block: .35em; border-bottom: 1px solid var(--line); font-size: 1.12rem; }
+.spbu-lines b { font-size: .84rem; color: var(--muted); }
+.spbu-card .answer-review li { grid-template-columns: max-content minmax(0,1fr) minmax(0,1fr); }
+.spbu-card .choices:not(.compact,.spbu-fragments,.insertion-line) { grid-template-columns: 1fr; }
+.spbu-entry label { flex: 1 1 13rem; }
+.spbu-card .spbu-entry input { width: 100%; }
+@media(max-width: 620px) {
+  .spbu-card .spbu-fragment { min-height: 44px; align-items: center; }
+  .spbu-work .spbu-head h1 { font-size: 1.45rem; }
+}
+.spbu-choice-label, .spbu-self-hint { font: 500 .87rem/1.5 var(--font-text); color: var(--muted); margin: 0 0 .5rem; }
+.spbu-self-hint, .spbu-question { margin-top: 1rem; }
+.spbu-question { font-size: clamp(1.2rem,2.1vw,1.5rem); font-weight: 550; line-height: 1.55; }
+.spbu-quotation { margin: 1rem 0; padding-inline-start: 1rem; border-inline-start: 2px solid #c9bda4; }
+.spbu-quotation > span { font-size: .84rem; color: var(--muted); }
+.spbu-quotation p { margin: .25rem 0; font: 1.4rem/1.65 var(--font-han); }
+.spbu-required { font-size: .95rem; line-height: 1.6; }
+.spbu-card .choices.compact { display: flex; flex-wrap: wrap; }
+.spbu-card .choices.compact .answer-option { min-width: 3rem; padding-inline: .75rem; }
