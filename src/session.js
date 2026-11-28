@@ -127,7 +127,7 @@
   }
   function controls(t,i,value,locked,reveal,active,format,canCommit) {
     const part=model(t).parts[i];
-    if (part.fragments) return C.spbuFragments(t,i,value,locked,reveal ? expected(t,i) : [],active);
+    if (t.display?.errorSegments) return C.spbuFragments(t,i,value,locked,reveal ? expected(t,i) : [],active);
     if (part.textInput) {
       const check=canCommit?button("commit-part","Проверить","primary","",value.trim()?"":"disabled"):"";
       return `<div class="spbu-entry"><label class="manual-response">${h(t.display?.label || "Ваш ответ")}<input type="text"${t.display?.numeric?' inputmode="numeric"':""} data-response="${i}" data-text-answer value="${h(value)}" autocomplete="off" spellcheck="false" ${locked?"readonly":""}></label>${check}</div>`;
