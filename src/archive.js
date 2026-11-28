@@ -33,7 +33,7 @@
       .filter(t => t.mode === "auto" && !t.missingAudio && t.layout?.instruction)
       .map(task => ({paper, task})));
     if (!candidates.length) return "";
-    const example = candidates.find(({task}) =>
+    const example = candidates.find(({task}) => task.pieces?.join("") === "火艸隹") || candidates.find(({task}) => task.pieces?.length) || candidates.find(({task}) =>
       /(?:сколько черт|количество черт)/i.test(task.layout.instruction) &&
       /^\p{Script=Han}$/u.test(task.layout.parts?.[0]?.stem || "")
     ) || candidates[0];
@@ -82,7 +82,7 @@
       </div></section>` : "";
     }).join("");
     return `<div class="annual-archive">
-      <header class="archive-header"><div><p>Китайский язык · ЕЛО</p><h1>Архив по годам</h1></div>
+      <header class="archive-header"><div><p>Китайский язык · ${C.school === "spbu" ? "СПбГУ" : "ЕЛО"}</p><h1>Архив по годам</h1></div>
         ${field("Класс","grade",C.grades.map(n => [n, n+" класс"]),f.grade,"Все классы")}
       </header>
       <div class="archive-layout"><nav class="archive-years" aria-label="Учебный год">

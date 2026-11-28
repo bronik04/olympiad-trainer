@@ -28,13 +28,36 @@
   function same(value, expected, accepted = [], unordered = false) {
     return !!normalized(value) && [expected, ...accepted].some(key => comparable(value, unordered) === comparable(key, unordered));
   }
+  // Numeric pinyin lets a student enter tones on a keyboard without diacritics.
+  function pinyinKey(text) {
+    const marks = ["", "\u0304", "\u0301", "\u030c", "\u0300", ""];
+    return text.replace(/u:|v/g,"ü").replace(/([a-zü]+)([0-5])/g, (_,syllable,digit) => {
+      const match = /a|e/.exec(syllable) || /o(?=u)/.exec(syllable) || /[aeiouü](?!.*[aeiouü])/.exec(syllable);
+      if (!match) return syllable + digit;
+      const at = match.index + 1;
+      return (syllable.slice(0,at) + marks[Number(digit)] + syllable.slice(at)).normalize("NFC");
+    }).replace(/[\s'’]+/g,"");
+  }
+  function partCorrect(task, index, answer) {
+    const part = task.parts[index];
+    const clean = text => {
+      const value = normalized(text);
+      if (!part.textInput) return value;
+      if (part.inputKind === "pinyin") return pinyinKey(value);
+      if (part.inputKind === "number") return value.replace(/\s+/g,"");
+      if (part.inputKind === "sequence") return value.replace(/[\s,，、;]+/g,"");
+      if (!/\p{Script=Han}/u.test(value)) return value;
+      return value.replace(/(?<=\p{Script=Han}) +(?=\p{Script=Han})/gu, "").replace(/[。.!！?？]$/u,"");
+    };
+    return same(clean(answer), clean(part.answer), (part.accepted || []).map(clean), !!part.unordered);
+  }
   function evaluate(task, answer, indices) {
     if (task.mode !== "auto") return null;
     if (task.parts?.length) {
       const details = task.parts.map((part, i) => {
         const label = task.layout?.parts?.[i]?.label || part.label;
         if (task.layout?.conflictParts?.includes(label)) return null;
-        return same(answer?.[i], part.answer, part.accepted || [], !!part.unordered);
+        return partCorrect(task, i, answer?.[i]);
       });
       const graded = indices ? indices.map(i => details[i]) : details;
       return {correct: graded.every(result => result !== false) && graded.includes(true), details};
@@ -168,7 +191,8 @@ function choiceText(task, label, value) {
     const result = {correct:0, wrong:0, skipped:0, self:0, unavailable:0};
     for (const id of run.ids) {
       const mark = run.marks[id]?.status;
-      if (mark && mark in result) result[mark]++;
+      if (mark === "disputed") result.disputed = (result.disputed || 0) + 1;
+      else if (mark && mark in result) result[mark]++;
       else if (run.finished) result.skipped++;
     }
     return result;
@@ -181,7 +205,7 @@ function choiceText(task, label, value) {
     }
     return marks;
   }
-  const api = {plural, numeral, year, matches, normalized, evaluate, hasAnswer, filled, sample, mixedSample, category, choiceText, summary, latestMarks, partIndices, partOutcomes, autoStatus, learningProgress};
+  const api = {partCorrect, plural, numeral, year, matches, normalized, evaluate, hasAnswer, filled, sample, mixedSample, category, choiceText, summary, latestMarks, partIndices, partOutcomes, autoStatus, learningProgress};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else scope.EloRules = api;
 })(globalThis);

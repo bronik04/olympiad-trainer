@@ -65,3 +65,39 @@ main:has(> .elo-home) { min-height: auto; padding-bottom: 0; }
   .home-progress span:nth-child(2) { grid-area: 2 / 1; }
   .home-progress span:last-child { grid-area: 1 / 2 / 3 / 3; }
 }
+
+.chooser-heading { padding: 30px 0 20px; }
+.chooser-heading h1 { margin: 0; font-size: clamp(19px, 2.3vw, 29px); }
+.org-choices {
+  display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px;
+  border: 0; padding: 0; margin: 0; min-width: 0;
+}
+.org-choices label {
+  display: flex; flex-direction: row-reverse; justify-content: space-between;
+  align-items: flex-start; gap: 14px; padding: 18px 21px; cursor: pointer;
+  background: var(--paper); border: 1px solid #c8bdac; border-radius: 5px;
+}
+.org-choices input {
+  appearance: none; flex: none; width: 18px; height: 18px;
+  margin: 4px 0 0; border: 1.5px solid #a39887; border-radius: 50%; background: var(--paper);
+}
+.org-choices input:checked { border: 5px solid var(--red); }
+.org-choices label:has(:checked) { border-color: var(--red); background: #f7eee5; box-shadow: inset 3px 0 var(--red); }
+.org-choices label:has(:focus-visible) { outline: 2px solid var(--current); outline-offset: 3px; }
+.org-choices input:focus-visible { outline: none; }
+.org-choices strong, .org-choices small { display: block; }
+.org-choices strong { font: 700 clamp(25px,2.5vw,34px)/1 var(--font-display); letter-spacing: -.035em; text-wrap: balance; }
+.org-choices small { margin-top: 8px; font-size: .8rem; color: var(--muted); }
+.choose-grade { display: flex; justify-content: center; align-items: center; gap: 17px; padding: 21px 0 23px; }
+.choose-grade > span { font-size: .89rem; font-weight: 600; color: var(--muted); }
+.choose-grade .home-grades { margin: 0; }
+@media(max-width: 600px) {
+  .chooser-heading { padding: 21px 0 14px; }
+  .org-choices { grid-template-columns: 1fr; gap: 8px; }
+  .org-choices label { padding: 12px 15px; align-items: center; }
+  .org-choices input { margin: 0; }
+  .org-choices strong { font-size: 25px; }
+  .org-choices small { margin-top: 4px; }
+  .choose-grade { display: block; text-align: center; padding: 15px 0 17px; }
+  .choose-grade > span { display: block; font-size: .79rem; margin-bottom: 6px; }
+}

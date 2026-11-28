@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#faf4e8">
-  <title>Олимпиадный тренажёр · ЕЛО по китайскому языку</title>
+  <title>Олимпиадный тренажёр · Китайский язык</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='1' y='1' width='62' height='62' rx='6' fill='%238f271e'/%3E%3Ctext x='32' y='46' text-anchor='middle' font-size='44' fill='%23fffdf8'%3E文%3C/text%3E%3C/svg%3E">
   <link rel="stylesheet" href="assets/fonts/fonts.css">
   <link rel="stylesheet" href="src/ink-tokens.css">
@@ -16,17 +16,18 @@
   <a class="skip" href="#main">К содержимому</a>
   <header class="mast">
     <div class="rail mast-inner">
-      <a href="#/home" class="brand" aria-label="Олимпиадный тренажёр, ЕЛО · Китайский язык — на главную">
+      <a href="#/home" class="brand" aria-label="Олимпиадный тренажёр — на главную">
         <span class="seal" lang="zh-Hans" aria-hidden="true">文</span>
-        <span><b>Олимпиадный тренажёр</b><small>ЕЛО · Китайский язык</small></span>
+        <span><b>Олимпиадный тренажёр</b><small>Китайский язык</small></span>
       </a>
-      <nav aria-label="Основная навигация"><a href="#/archive">Варианты</a><a href="#/practice">По темам</a><a href="#/progress">Мой прогресс</a></nav>
+      <nav aria-label="Основная навигация"><a data-route="archive" href="#/archive">Варианты</a><a data-route="practice" href="#/practice">По темам</a><a data-route="progress" href="#/progress">Мой прогресс</a></nav>
     </div>
   </header>
   <main id="main" class="rail" tabindex="-1"></main>
   <aside id="notice" role="status" hidden></aside>
   <footer class="rail"><span>Евразийская лингвистическая олимпиада</span><a href="#/sources">Источники и материалы</a></footer>
   <noscript>Для проверки ответов включите JavaScript в браузере.</noscript>
+  <script src="data/olympiads.js" defer></script>
   <script src="data/bank.js" defer></script>
   <script src="src/logic.js" defer></script>
   <script src="src/app.js" defer></script>

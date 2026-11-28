@@ -6,7 +6,7 @@
   const F=C.practiceFormats, V=C.visualPractice;
   const runNow = () => runs.get(C.path()[1]);
   const question = (run,index) => byTask.get(run.ids[index]);
-  const decision = {correct:"Верно",wrong:"На повторение",self:"Ждёт самопроверки",skipped:"Без ответа",unavailable:"Нет записи"};
+  const decision = {correct:"Верно",wrong:"На повторение",self:"Ждёт самопроверки",skipped:"Без ответа",unavailable:"Нет записи",disputed:"Без оценки"};
   const images = (list, caption) => [list || []].flat().filter(Boolean).map((src,i) =>
     `<figure><a href="${h(src)}" target="_blank" rel="noopener"><img loading="lazy" src="${h(src)}" alt="${h(caption)}${i?" (продолжение)":""}"></a></figure>`).join("");
   const answerKeys = "1234567890-";
@@ -17,7 +17,8 @@
   }
   function grade(run,id) {
     const {t} = byTask.get(id), answer = run.answers[id];
-    if (!R.hasAnswer(answer)) setMark(run,id,t.missingAudio && !t.audioAlternative ? "unavailable" : "skipped");
+    if (t.origin === "disputed") setMark(run,id,"disputed");
+    else if (!R.hasAnswer(answer)) setMark(run,id,t.missingAudio && !t.audioAlternative ? "unavailable" : "skipped");
     else if (t.mode === "self") setMark(run,id,"self");
     else setMark(run,id,R.autoStatus(t,run));
   }
@@ -72,7 +73,7 @@
     const wording=model(t).parts?.some(part=>part.insertion) ? '<p>'+h(model(t).instruction)+'</p>' : "";
     const links = [...new Set(rels.filter(rel => rel && localFile(rel)))];
     if (!links.length && !wording) return "";
-    const list = links.map(rel => `<li>${linkFile(rel,null,rel===t.source?t.page:0)}</li>`).join("");
+    const list = links.map(rel => `<li>${linkFile(rel,null,rel===t.source?t.page:rel===t.keySource?t.keyPage:0)}</li>`).join("");
     return `<details class="ref-links"><summary>${links.length ? "Источники задания" : "Формулировка задания"}</summary>${wording}${list ? `<ul>${list}</ul>` : ""}</details>`;
   }
   function currentQuotes(t,run){
@@ -82,7 +83,8 @@
   function material(t,run,review) {
     const m=model(t);
     const sections=[];
-    if(t.audio && localFile(t.audio))sections.push(`<section class="media-source"><h2>Аудиозапись</h2><audio controls preload="metadata" src="${h(localFile(t.audio))}" aria-label="Аудиозапись задания"></audio></section>`);
+    if(t.audio && localFile(t.audio))sections.push(`<section class="media-source"><h2>${t.origin && t.transcript?"Учебная озвучка":"Аудиозапись"}</h2>${t.origin && t.transcript?'<p class="resource-note">Синтез речи по официальной расшифровке СПбГУ.</p>':""}<audio controls data-run="${h(run.id)}" preload="metadata" src="${h(localFile(t.audio))}" aria-label="Аудиозапись задания"></audio></section>`);
+    if (t.origin && t.transcript) sections.push('<details class="reading-source"><summary>Расшифровка аудирования</summary><div lang="zh-Hans" class="reading-text preserve">'+h(t.transcript)+'</div></details>');
     const sharedList=m.material?.startsWith("Все пункты задания\n");
     const materialText=sharedList?m.material.slice("Все пункты задания\n".length):m.material;
     const guided=run.mode==="practice" && m.practiceFormat==="reading";
@@ -120,8 +122,12 @@
     const prompt=model(t).instruction.includes(word) ? "" : '<p class="insertion-word">Слово для вставки <b lang="zh-Hans">（'+h(word)+'）</b></p>';
     return `${prompt}<div class="choices insertion-line" role="group" aria-label="Выберите место для ${h(word)}, пункт ${h(labelFor(t,i))}">${sentence}</div>`;
   }
-  function controls(t,i,value,locked,reveal,active,format) {
+  function controls(t,i,value,locked,reveal,active,format,canCommit) {
     const part=model(t).parts[i];
+    if (part.textInput) {
+      const check=canCommit?button("commit-part","Проверить","primary","",value.trim()?"":"disabled"):"";
+      return `<div class="spbu-entry"><label class="manual-response">Ваш ответ<input type="text" data-response="${i}" data-text-answer value="${h(value)}" autocomplete="off" spellcheck="false" ${locked?"readonly":""}></label>${check}</div>`;
+    }
     if(part.insertion) return insertionControls(t,i,value,locked,reveal,active);
     const options=opts(part);
     if(!options.length){
@@ -146,7 +152,7 @@
   }
   function verdict(t,i,value,format) {
     if(conflict(t,i))return `<p class="quick-verdict" role="status"><strong>Расхождение в ключе · без оценки</strong><span>${h(model(t).parts[i].conflictNote || "Этот пункт исключён из автоматической оценки.")}</span></p>`;
-    const ok=expected(t,i).includes(R.normalized(value));
+    const ok=R.partCorrect(t,i,value);
     const part=model(t).parts[i], keys=expected(t,i);
     const answer=describe(part,keys);
     const message=ok?"Верно":value?"Неверно":"Пункт пропущен";
@@ -168,11 +174,11 @@
     return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${ok?"":`<span>Верный ответ — ${h(answer)}</span>`}${sentence}</p>`;
   }
   function studyNotes(t) {
-    return `${t.explanation?`<div class="preserve">${h(t.explanation)}</div>`:""}${images(t.keyImages,"Фрагмент официального решения")}${t.transcript?`<details><summary>Текст аудиозаписи</summary><div class="preserve">${h(t.transcript)}</div></details>`:""}${reference(t)}`;
+    return `${t.explanation?`<div class="preserve">${h(t.explanation)}</div>`:""}${images(t.keyImages,"Фрагмент официального решения")}${t.transcript && !t.origin?`<details><summary>Текст аудиозаписи</summary><div class="preserve">${h(t.transcript)}</div></details>`:""}${reference(t)}`;
   }
   function detailed(t,run) {
     const rows=R.partIndices(t,run).map(i=>{
-      const part=model(t).parts[i], chosen=partValue(run.answers[t.id],i), keys=expected(t,i), ok=keys.includes(R.normalized(chosen));
+      const part=model(t).parts[i], chosen=partValue(run.answers[t.id],i), keys=expected(t,i), ok=R.partCorrect(t,i,chosen);
       if(conflict(t,i))return `<li><b>${h(labelFor(t,i))}</b><span>Расхождение в ключе</span><span>${h(part.conflictNote || "Пункт исключён из оценки.")}</span></li>`;
       return `<li><b>${h(labelFor(t,i))}</b><span>${chosen?h(describe(part,[String(chosen)])):"Пропущено"}</span><strong class="${ok?"positive":chosen?"negative":"neutral"}">${ok?"Верно":"По ключу — "+h(describe(part,keys))}</strong></li>`;
     }).join("");
@@ -230,12 +236,12 @@
         }
         if(format==="clock") prompt=V.clock(part,reveal);
         if(format==="radical") prompt='<p class="radical-name">Найдите графему <b>«'+h(part.stem.trim().replace(/[.。]+$/u,""))+'»</b>.</p>';
-        response=isWriting?writing(t,j,value,locked):controls(t,j,value,frozen,reveal,!review && (paged || j===i),format);
+        response=isWriting?writing(t,j,value,locked):controls(t,j,value,frozen,reveal,!review && (paged || j===i),format,paged && !frozen);
       }
       if(ungraded)response="";
       const keyNote=part.keyNote && reveal ? '<p class="resource-note">'+h(part.keyNote)+'</p>' : "";
       const original=(format==="tone" || format==="order") && !review ? `<details class="format-original"><summary>Как в бланке</summary><p>${h(m.instruction)}</p><div class="preserve">${h(part.stem)}</div><ol>${part.options.map(o=>"<li>"+h(o)+"</li>").join("")}</ol></details>` : "";
-      return `<section class="answer-block" data-item="${j}"${examGroup}>${paged?"":`<h3 class="part-label">Пункт ${h(labelFor(t,j))}</h3>`}${prompt}${response}${reveal || ungraded?verdict(t,j,value,format):""}${keyNote}${original}</section>`;
+      return `<section class="answer-block" data-item="${j}"${examGroup}>${paged || t.origin?"":`<h3 class="part-label">Пункт ${h(labelFor(t,j))}</h3>`}${prompt}${response}${reveal || ungraded?verdict(t,j,value,format):""}${keyNote}${original}</section>`;
     }).join("");
     let body = blocks;
     if(!parts.length) {
@@ -251,7 +257,7 @@
       }
       if(isWriting && !locked && (!paged || lastPart))next=button("check","Перейти к самопроверке","primary","",R.hasAnswer(val)?"":"disabled");
       if(!isWriting && paged && !checked) {
-        next=(format || partValue(val,i) || !opts(parts[i]).length) ? button("commit-part","Проверить ответ","primary","",partValue(val,i)?"":"disabled") : "";
+        next=!parts[i].textInput && (format || partValue(val,i) || !opts(parts[i]).length) ? button("commit-part","Проверить ответ","primary","",partValue(val,i)?"":"disabled") : "";
       }
       if (format && checked && !conflict(t,i) && partValue(val,i) && !expected(t,i).includes(partValue(val,i))) next+=button("retry-part","Попробовать снова","plain");
       if(!locked && (!paged || !checked)){
@@ -260,7 +266,7 @@
       }
     }
     const prev=paged && i!==indices[0]?button("part-prev","Назад","plain"):run.at>0?button(review?"review-prev":"prev","Назад","plain"):"";
-    return `${paged?sequence(run,t,indices,step):""}${body}
+    return `${paged && !t.origin?sequence(run,t,indices,step):""}${body}
       ${locked && isWriting?selfFeedback(t,run):locked && !isWriting && (!paged || lastPart)?detailed(t,run):""}
       <div class="lesson-turn"><div>${prev}</div><div>${next}</div></div>`;
   }
@@ -269,6 +275,19 @@
     const route=review?runHref(run.id):run.mode==="exam"?"#/archive":"#/practice";
     const mode=review?"Разбор":run.mode==="exam"?"Полный вариант":"Практика";
     const source=material(t,run,review);
+    if (C.spbuQuestion) {
+      let content;
+      if (["unavailable","disputed"].includes(t.origin)) {
+        const last = run.at === run.ids.length-1;
+        const next = review ? (last ? '<a href="'+runHref(run.id)+'" class="primary">К результатам</a>' : button("review-next","Дальше","primary"))
+          : button(last?"end-last":"next",last?"К результатам":"Дальше","primary");
+        const reason = t.origin === "disputed" ? '<p class="answer-origin"><strong>Расхождение в бланке · без оценки</strong></p><details class="reading-source"><summary>Почему пункт исключён</summary><p>'+h(t.explanation)+'</p></details>' : "";
+        const options = t.sourceOptions?.length ? '<ol class="source-list">'+t.sourceOptions.map(value=>"<li>"+h(value)+"</li>").join("")+"</ol>" : "";
+        content='<p class="preserve">'+h(t.prompt)+'</p>'+options+reason+'<div class="lesson-turn"><div>'+(run.at>0?button(review?"review-prev":"prev","Назад","plain"):"")+'</div>'+next+'</div>';
+      } else content=interactive(run,review);
+      return C.spbuQuestion({t,p,run,review,route,mode,source,navigation:partNavigation(run,review),
+        interactive:content,finish:review?"":button("finish",run.mode==="exam"?"Сдать вариант":"Завершить раунд","plain")});
+    }
     const fullBrief=t.mode==="self" && m.instruction.length>160;
     const positionPractice=run.mode==="practice" && !review && m.parts?.length && m.parts.every(p=>p.insertion);
     const singleWord=positionPractice && m.parts.every(p=>p.insertion.word===m.parts[0].insertion.word);
@@ -288,15 +307,16 @@
       <div class="lesson-foot"><span>${h(stamp(p))} · № ${h(t.number)}</span>${review?"":button("finish",run.mode==="exam"?"Сдать вариант":"Завершить раунд","plain")}</div></div>`;
   }
   function confirmView(run){
-    const blankIds=run.ids.filter(id=>!R.hasAnswer(run.answers[id]));
+    const scoredIds=run.ids.filter(id=>byTask.get(id).t.origin!=="disputed");
+    const blankIds=scoredIds.filter(id=>!R.hasAnswer(run.answers[id]));
     const unavailable=blankIds.filter(id=>{const {t}=byTask.get(id);return t.missingAudio && !t.audioAlternative;}).length;
     const blanks=blankIds.length-unavailable;
-    return `<section class="finish-box"><h1>${run.mode==="exam"?"Сдать вариант?":"Завершить раунд?"}</h1><p>Заполнено ${run.ids.length-blankIds.length} из ${run.ids.length}. ${blanks?`Останется без ответа ${taskCount(blanks)}.`:(unavailable?"":"Все задания заполнены.")} ${unavailable?`Для ${unavailable} заданий в архиве нет записи. Они будут отмечены отдельно.`:""} После завершения откроется разбор.</p><div>${button("submit","Завершить и проверить","primary")}<a class="outline" href="${runHref(run.id)}">Вернуться к заданиям</a></div></section>`;
+    return `<section class="finish-box"><h1>${run.mode==="exam"?"Сдать вариант?":"Завершить раунд?"}</h1><p>Заполнено ${scoredIds.length-blankIds.length} из ${scoredIds.length}. ${blanks?`Останется без ответа ${taskCount(blanks)}.`:(unavailable?"":"Все задания заполнены.")} ${unavailable?`Для ${unavailable} заданий в архиве нет записи. Они будут отмечены отдельно.`:""} После завершения откроется разбор.</p><div>${button("submit","Завершить и проверить","primary")}<a class="outline" href="${runHref(run.id)}">Вернуться к заданиям</a></div></section>`;
   }
   function results(run){
     const sum=R.summary(run), mistakes=R.learningProgress([run],byTask);
     return `<section class="page-title"><h1>Результаты</h1><p>${h(run.title)} · ${taskCount(run.ids.length)}</p></section>
-      <div class="progress-strip">${[["correct","Верно"],["wrong","На повторение"],["self","Ждут самопроверки"],["skipped","Без ответа"],...(sum.unavailable?[["unavailable","Нет записи"]]:[])].map(([k,label])=>`<div><strong>${sum[k]}</strong><span>${label}</span></div>`).join("")}</div>
+      <div class="progress-strip">${[["correct","Верно"],["wrong","На повторение"],["self","Ждут самопроверки"],["skipped","Без ответа"],...(sum.unavailable?[["unavailable","Нет записи"]]:[]),...(sum.disputed?[["disputed","Без оценки"]]:[])].map(([k,label])=>`<div><strong>${sum[k]}</strong><span>${label}</span></div>`).join("")}</div>
       ${sum.self?`<div class="repeat"><div><h2>Самопроверка</h2><p>Сверьте свою работу с материалами задания и отметьте результат.</p></div>${button("pending","Открыть работу","primary")}</div>`:""}
       <div class="section-head"><h2>Разбор по заданиям</h2>${mistakes.ids.length?button("repeat-run","Повторить ошибки","outline"):""}</div><div class="review-list">${run.ids.map((id,i)=>{
         const {t}=byTask.get(id),m=run.marks[id]?.status||"skipped";
@@ -380,6 +400,11 @@
     const exercise=target.closest(".exercise[tabindex]");
     if (!exercise || event.defaultPrevented || event.isComposing || event.keyCode===229 ||
         event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || target.isContentEditable) return;
+    if (target.matches("input[data-text-answer]") && event.key === "Enter") {
+      const action = exercise.querySelector('[data-do="commit-part"]:enabled, .lesson-turn :is([data-do="next"],[data-do="end-last"]):enabled');
+      if (action && !event.repeat) { event.preventDefault(); action.click(); }
+      return;
+    }
     // Leave native activation, typing, media playback and disclosure controls intact.
     if (target.closest('input, textarea, select, audio, video, summary, a, [role="textbox"], [contenteditable="true"]')) return;
     const focusedButton=target.closest("button");

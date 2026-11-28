@@ -12,7 +12,7 @@
     if(/^(?:Сколько черт|(?:Определите|Укажите) количество черт)/i.test(layout.instruction))return "Количество черт";
     return t.skill||t.topic;
   }
-  const cat=t=>t.layout.practiceFormat==="tone"?"Фонетика":R.category(t.topic);
+  const cat=t=>t.category || (t.layout.practiceFormat==="tone"?"Фонетика":R.category(t.topic));
   const ordered=list=>[...new Set(list)].filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru",{numeric:true}));
   const stamp=p=>`${R.year(p.year)} · ${gradeName(p.grade)} · ${p.stage.toLowerCase()} этап`;
   const title=p=>`${stamp(p)} · ${p.variant || "Комплект"}`;

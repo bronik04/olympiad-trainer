@@ -6,6 +6,7 @@
     return;
   }
   const R = window.EloRules;
+  const school = window.ELO_BANK.school || "elo";
   const {papers, files} = window.ELO_BANK;
   papers.sort((a,b) => b.year.localeCompare(a.year) || a.stage.localeCompare(b.stage,"ru") || parseInt(a.grade)-parseInt(b.grade) || a.variant.localeCompare(b.variant,"ru",{numeric:true}));
   const byPaper = new Map(papers.map(p => [p.id,p]));
@@ -30,7 +31,7 @@
   const handlers = {};
   const pages = {};
   const runs = new Map();
-  const key = "elo-trainer:run:v1:";
+  const key = school + "-trainer:run:v1:";
   const validRun = run => run && typeof run.id === "string" && Array.isArray(run.ids) && run.ids.length && run.ids.every(id=>byTask.has(id)) && run.answers && run.marks;
   function restoreRun(run) {
     if (!validRun(run)) return;
@@ -68,7 +69,7 @@
   }
   let previousHash;
   function render(reset=false){
-    const [route="home",id,sub,index]=path();
+    const [route=school === "spbu" ? "archive" : "home",id,sub,index]=path();
     const name = Object.hasOwn(pages,route) ? route : "home";
     if (location.hash !== previousHash && name === "practice" &&
         id === "grade" && C.grades.includes(sub)) {
@@ -77,10 +78,24 @@
     previousHash = location.hash;
     const nav = name==="run" ? (runs.get(id)?.mode==="exam" ? "archive" : "practice") : name==="compare" ? "progress" : name;
     for (const a of document.querySelectorAll(".mast nav a")) {
-      if (a.hash==="#/"+nav) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
+      if (a.dataset.route===nav) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
     }
     const focusExercise = reset || document.activeElement===document.body || !!document.activeElement?.closest(".exercise");
+    const previousAudio = school === "spbu" && main.querySelector("audio");
+    const playback = previousAudio && {src:previousAudio.src, run:previousAudio.dataset.run,
+      time:previousAudio.currentTime, playing:!previousAudio.paused && !previousAudio.ended};
     main.innerHTML=pages[name](id,sub,index);
+    C.updateMast(name);
+    const player = playback && main.querySelector("audio");
+    if (player && player.src === playback.src && player.dataset.run === playback.run && playback.time > 0) {
+      const resume = () => {
+        if (!player.isConnected) return;
+        player.currentTime = playback.time;
+        if (playback.playing) player.play().catch(() => {});
+      };
+      if (player.readyState >= 1) resume();
+      else player.addEventListener("loadedmetadata",resume,{once:true});
+    }
     if (name === "archive") {
       const selected = main.querySelector('.archive-year[aria-pressed="true"]');
       if (selected && selected.parentElement.scrollWidth > selected.parentElement.clientWidth) {
@@ -92,7 +107,7 @@
     else if (reset) main.focus({preventScroll:true});
     if (reset) window.scrollTo(0,0);
   }
-  const C=window.EloApp={R,papers,files,byPaper,byTask,main,years,h,button,field,taskCount,paperCount,gradeName,localFile,linkFile,path,runHref,filters,handlers,pages,runs,save,start,render};
+  const C=window.EloApp={R,school,papers,files,byPaper,byTask,main,years,h,button,field,taskCount,paperCount,gradeName,localFile,linkFile,path,runHref,filters,handlers,pages,runs,save,start,render};
   loadRuns();
   window.addEventListener("storage", e => {
     if (!e.key?.startsWith(key) || !e.newValue) return;
