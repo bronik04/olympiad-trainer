@@ -1,0 +1,564 @@
+(function(){
+  "use strict";
+  const C = window.EloApp;
+  if (!C) return;
+  const {R,main,byTask,h,button,taskCount,linkFile,localFile,pages,handlers,runs,save,start,render,runHref,stamp} = C;
+  const F=C.practiceFormats, V=C.visualPractice;
+  const runNow = () => runs.get(C.path()[1]);
+  const question = (run,index) => byTask.get(run.ids[index]);
+  const decision = {correct:"Верно",wrong:"На повторение",self:"Ждёт самопроверки",skipped:"Без ответа",unavailable:"Нет записи"};
+  const images = (list, caption) => [list || []].flat().filter(Boolean).map((src,i) =>
+    `<figure><a href="${h(src)}" target="_blank" rel="noopener"><img loading="lazy" src="${h(src)}" alt="${h(caption)}${i?" (продолжение)":""}"></a></figure>`).join("");
+  const answerKeys = "1234567890-";
+  const partValue = (value,i) => Array.isArray(value) ? value[i] || "" : "";
+
+  function setMark(run,id,status) {
+    run.marks[id] = {status,time:Date.now()};
+  }
+  function grade(run,id) {
+    const {t} = byTask.get(id), answer = run.answers[id];
+    if (!R.hasAnswer(answer)) setMark(run,id,t.missingAudio && !t.audioAlternative ? "unavailable" : "skipped");
+    else if (t.mode === "self") setMark(run,id,"self");
+    else setMark(run,id,R.autoStatus(t,run));
+  }
+  function model(t) {
+    return t.layout || {instruction:t.prompt,parts:(t.parts||[]).map(p=>({stem:"",label:p.label,options:[]})),useOriginal:!!t.images};
+  }
+  function partsFor(t,run) {
+    // Old writing attempts saved the whole response as one piece of text.
+    if (t.mode==="self" && typeof run.answers[t.id]==="string" && run.answers[t.id].length) return [];
+    return model(t).parts || [];
+  }
+  function stepFor(run,t) {
+    const steps = run.steps ||= {};
+    return steps[t.id] ||= {at:0,checked:{}};
+  }
+  function formatState(step,i,part,value) {
+    return step.drafts?.[i] || {digits:F.sequence(part,value),at:0};
+  }
+  function labelFor(t,i) {
+    return model(t).parts?.[i]?.label || t.parts?.[i]?.label || String.fromCharCode(65+i);
+  }
+  function opts(part) {
+    if (part.insertion) return part.insertion.keys.map(k=>({key:String(k),text:"Позиция "+k}));
+    if (part.options?.length) return part.options.map((text,i)=>{
+      const value=String(part.values?.[i] ?? i+1);
+      const duplicate=part.values && part.values.filter(number=>String(number)===value).length>1;
+      return {key:duplicate?value+"@"+(i+1):value,text:String(text)};
+    });
+    return (part.numbers||[]).map(value=>({key:String(value),text:String(value)}));
+  }
+  function expected(t,i) {
+    const key = t.parts[i];
+    return [...new Set([key.answer,...(key.accepted||[])].map(String))];
+  }
+  function conflict(t,i) {
+    return model(t).conflictParts?.includes(labelFor(t,i));
+  }
+  function describe(part, keys) {
+    const options = opts(part);
+    return keys.map(k=>options.find(o=>o.key===k)?.text || k).join(" / ");
+  }
+  function partNavigation(run,review) {
+    return `<details class="question-map"><summary>Задание ${run.at+1} из ${run.ids.length}</summary><div>${run.ids.map((id,i)=>{
+      const {t}=byTask.get(id), mark=run.marks[id], current=i===run.at;
+      const state=mark?decision[mark.status]:R.hasAnswer(run.answers[id])?"Есть ответ":"Без ответа";
+      return button(review?"review-jump":"jump",run.mode==="exam"?String(t.number):String(i+1),"cell "+(mark?mark.status:"")+(current?" current":""),i,`aria-label="Задание ${h(t.number)}, ${h(state)}"${current?' aria-current="step"':""}`);
+    }).join("")}</div></details>`;
+  }
+  function reference(t) {
+    const {p}=byTask.get(t.id);
+    const rels=[t.source,t.keySource,t.criteriaSource,...(p.sources||[]).filter(s=>/ответ|решени|ключ|критери/i.test(s.split("/").at(-1)))];
+    const wording=model(t).parts?.some(part=>part.insertion) ? '<p>'+h(model(t).instruction)+'</p>' : "";
+    const links = [...new Set(rels.filter(rel => rel && localFile(rel)))];
+    if (!links.length && !wording) return "";
+    const list = links.map(rel => `<li>${linkFile(rel,null,rel===t.source?t.page:0)}</li>`).join("");
+    return `<details class="ref-links"><summary>${links.length ? "Источники задания" : "Формулировка задания"}</summary>${wording}${list ? `<ul>${list}</ul>` : ""}</details>`;
+  }
+  function currentQuotes(t,run){
+    const step=stepFor(run,t), i=step.at;
+    return step.checked[i] || run.marks[t.id] || conflict(t,i) ? model(t).parts[i]?.evidence?.quotes || [] : [];
+  }
+  function material(t,run,review) {
+    const m=model(t);
+    const sections=[];
+    if(t.audio && localFile(t.audio))sections.push(`<section class="media-source"><h2>Аудиозапись</h2><audio controls preload="metadata" src="${h(localFile(t.audio))}" aria-label="Аудиозапись задания"></audio></section>`);
+    const sharedList=m.material?.startsWith("Все пункты задания\n");
+    const materialText=sharedList?m.material.slice("Все пункты задания\n".length):m.material;
+    const guided=run.mode==="practice" && m.practiceFormat==="reading";
+    if(materialText)sections.push(`<details class="reading-source" open><summary>${h(m.materialTitle || (sharedList?"Все пункты задания":t.audioAlternative?"Текст аудиозаписи":/чтен|текст/i.test(t.topic+" "+m.instruction)?"Текст задания":"Материал задания"))}</summary><div class="reading-text preserve"${guided?' data-guided-passage lang="zh-Hans"':""}>${guided && !review?V.passage(materialText,currentQuotes(t,run)):h(materialText)}</div></details>`);
+    if((m.useOriginal && !(run.mode==="practice" && m.parts?.every(p=>p.pairContext))) || (t.mode==="self" && (t.images?.length || t.image))) {
+      const scans=images(t.images||t.image,"Фрагмент бланка задания "+t.number);
+      sections.push(`<details class="reading-source" open><summary>Фрагмент задания</summary>${scans || `<div class="reading-text preserve">${h(t.prompt)}</div>`}</details>`);
+    }
+    if(t.note)sections.push(`<p class="resource-note">${h(t.note)}</p>`);
+    else if(t.missingAudio)sections.push('<p class="resource-note">Аудиозапись отсутствует в этом комплекте.</p>');
+    return sections.join("");
+  }
+  function stem(text) {
+    if(!text)return "";
+    const chars=[...String(text).trim()];
+    if(chars.length<=4 && chars.every(c=>/\p{Script=Han}/u.test(c))){
+      return `<div class="han-stem" lang="zh-Hans" aria-label="${h(text)}">${chars.map(c=>`<span aria-hidden="true">${h(c)}</span>`).join("")}</div>`;
+    }
+    return `<div class="part-stem preserve">${h(text)}</div>`;
+  }
+  function insertionControls(t,i,value,locked,reveal,active) {
+    const {word,segments,keys}=model(t).parts[i].insertion;
+    const solutions=reveal && !conflict(t,i) ? expected(t,i) : [];
+    const solution=solutions.includes(String(value)) ? String(value) : solutions[0];
+    const sentence=segments.map((segment,j)=>{
+      const text='<span lang="zh-Hans">'+h(segment)+'</span>';
+      if (j===keys.length) return text;
+      const key=String(keys[j]), chosen=String(value)===key, good=solutions.includes(key);
+      const style=good?" right":chosen?(reveal && !conflict(t,i)?" mistaken":" chosen"):"";
+      const shortcut=locked ? "" : ' data-shortcut="'+h(key)+'"'+(active?' aria-keyshortcuts="'+h(key)+'"':"");
+      const filled=key===solution;
+      const label="Позиция "+key+(filled?" · "+word:"");
+      return text+`<button type="button" class="answer-option slot${style}" data-do="choose" data-value="${h(key)}" data-part="${i}" aria-label="${h(label)}" aria-pressed="${chosen}"${shortcut} ${locked?"disabled":""}>${filled?'<span lang="zh-Hans">'+h(word)+'</span>':h(key)}</button>`;
+    }).join("");
+    const prompt=model(t).instruction.includes(word) ? "" : '<p class="insertion-word">Слово для вставки <b lang="zh-Hans">（'+h(word)+'）</b></p>';
+    return `${prompt}<div class="choices insertion-line" role="group" aria-label="Выберите место для ${h(word)}, пункт ${h(labelFor(t,i))}">${sentence}</div>`;
+  }
+  function controls(t,i,value,locked,reveal,active,format) {
+    const part=model(t).parts[i];
+    if(part.insertion) return insertionControls(t,i,value,locked,reveal,active);
+    const options=opts(part);
+    if(!options.length){
+      return `<label class="manual-response">Номер ответа<input type="text" inputmode="numeric" data-response="${i}" value="${h(value)}" ${locked?"readonly":""}></label>`;
+    }
+    const keys = reveal && !conflict(t,i) ? expected(t,i) : [];
+    const compact = options.every(o=>[...o.text].length<=4);
+    const count = new Set(options.map(o=>o.text)).size;
+    return `<div class="choices ${compact?"compact":""}" role="group" aria-label="Варианты ответа, пункт ${h(labelFor(t,i))}">${options.map((o,index)=>{
+      const shortcut=locked && !active ? "" : answerKeys[index];
+      const picked=String(value)===o.key;
+      const good=keys.includes(o.key);
+      const style=good?" right":reveal&&picked&&!conflict(t,i)?" mistaken":picked?" chosen":"";
+      const text=count===options.length?o.text:o.key+") "+o.text;
+      const hotkey=shortcut ? ` data-shortcut="${shortcut}"${active && !locked?` aria-keyshortcuts="${shortcut}"`:""}` : "";
+      return `<button type="button" class="answer-option${style}" data-do="choose" data-value="${h(o.key)}" data-part="${i}" aria-pressed="${picked}"${hotkey} ${locked?"disabled":""}>${shortcut?`<kbd aria-hidden="true">${shortcut}</kbd>`:""}<span>${V.option(format,text)}</span></button>`;
+    }).join("")}</div>`;
+  }
+  function writing(t,i,value,locked) {
+    const label=i===null?"Ваш ответ":"Ответ "+labelFor(t,i);
+    return `<label class="written-response"><span>${h(label)}</span><textarea data-response="${i===null?"text":i}" rows="${i===null?5:2}" ${locked?"readonly":""}>${h(value)}</textarea></label>`;
+  }
+  function verdict(t,i,value,format) {
+    if(conflict(t,i))return `<p class="quick-verdict" role="status"><strong>Расхождение в ключе · без оценки</strong><span>${h(model(t).parts[i].conflictNote || "Этот пункт исключён из автоматической оценки.")}</span></p>`;
+    const ok=expected(t,i).includes(R.normalized(value));
+    const part=model(t).parts[i], keys=expected(t,i);
+    const answer=describe(part,keys);
+    const message=ok?"Верно":value?"Неверно":"Пункт пропущен";
+    const tone=ok?"positive":value?"negative":"neutral";
+    let sentence="";
+    if (format) {
+      const solution=describe(part,[ok?String(value):keys[0]]);
+      const detail=V.descriptions[format]
+        ? V.feedback(format,part,solution,value?describe(part,[String(value)]):"")
+        : F.explanation(format,part,value,keys);
+      return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${detail?'<span class="format-explanation">'+detail+'</span>':""}</p>`;
+    }
+    if (part.insertion) {
+      const {word,segments}=part.insertion;
+      const chosen=ok ? R.normalized(value) : keys[0];
+      const resolved=segments.map((s,j)=>s+(part.insertion.keys[j]===chosen?word:"")).join("");
+      sentence='<span class="resolved-sentence" lang="zh-Hans">'+h(resolved)+'</span>';
+    }
+    return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${ok?"":`<span>Верный ответ — ${h(answer)}</span>`}${sentence}</p>`;
+  }
+  function studyNotes(t) {
+    return `${t.explanation?`<div class="preserve">${h(t.explanation)}</div>`:""}${images(t.keyImages,"Фрагмент официального решения")}${t.transcript?`<details><summary>Текст аудиозаписи</summary><div class="preserve">${h(t.transcript)}</div></details>`:""}${reference(t)}`;
+  }
+  function detailed(t,run) {
+    const rows=R.partIndices(t,run).map(i=>{
+      const part=model(t).parts[i], chosen=partValue(run.answers[t.id],i), keys=expected(t,i), ok=keys.includes(R.normalized(chosen));
+      if(conflict(t,i))return `<li><b>${h(labelFor(t,i))}</b><span>Расхождение в ключе</span><span>${h(part.conflictNote || "Пункт исключён из оценки.")}</span></li>`;
+      return `<li><b>${h(labelFor(t,i))}</b><span>${chosen?h(describe(part,[String(chosen)])):"Пропущено"}</span><strong class="${ok?"positive":chosen?"negative":"neutral"}">${ok?"Верно":"По ключу — "+h(describe(part,keys))}</strong></li>`;
+    }).join("");
+    return `<details class="explanation"><summary>Разбор задания</summary><ol class="answer-review">${rows}</ol>${studyNotes(t)}</details>`;
+  }
+  function selfFeedback(t,run) {
+    const status=run.marks[t.id]?.status;
+    const title=status==="correct"?"Самооценка · справился":status==="wrong"?"Самооценка · повторить":"Самопроверка";
+    return `<section class="feedback writing-check"><h2>${title}</h2>${t.criteria?`<div class="criteria preserve">${h(t.criteria)}</div>`:""}${t.answer?`<p class="preserve">${h(t.answer)}</p>`:""}${studyNotes(t)}
+      ${R.hasAnswer(run.answers[t.id])?`<div class="self-assess">${button("self","Справился",status==="correct"?"primary":"outline","correct")}${button("self","Нужно повторить",status==="wrong"?"primary":"outline","wrong")}</div>`:""}</section>`;
+  }
+  function sequence(run,t,indices,step) {
+    const outcomes=t.mode==="auto"?R.partOutcomes(t,run):null;
+    const answers=run.answers[t.id];
+    const labels={pending:"Без ответа",current:"Текущий пункт",correct:"Верно",wrong:"Неверно",
+      skipped:"Пропущено",disputed:"Без оценки",written:"Ответ записан"};
+    const segments=indices.map(i=>{
+      const current=i===step.at;
+      let state=current?"current":"pending";
+      if(outcomes && (step.checked[i] || run.marks[t.id]))state=outcomes[i];
+      if(!outcomes && R.hasAnswer(partValue(answers,i)))state="written";
+      else if(!outcomes && i<step.at)state="skipped";
+      return `<li class="${state}"${current?' aria-current="step"':""}><span class="visually-hidden">Пункт ${h(labelFor(t,i))} · ${labels[state]}</span></li>`;
+    }).join("");
+    return `<div class="step-line"><span>Пункт ${h(labelFor(t,step.at))} <small>· ${indices.indexOf(step.at)+1} из ${indices.length}</small></span><ol aria-label="Ход задания">${segments}</ol></div>`;
+  }
+  function interactive(run,review) {
+    const {t}=question(run,run.at),m=model(t),parts=partsFor(t,run), mark=run.marks[t.id];
+    const val=run.answers[t.id] || "", exam=run.mode==="exam", locked=review || !!mark;
+    const paged=!exam && !review && parts.length>0;
+    const step=stepFor(run,t);
+    const indices=parts.length ? R.partIndices(t,run) : [];
+    if (!indices.includes(step.at)) step.at=indices[0] ?? 0;
+    const i=step.at, lastPart=i===indices.at(-1), lastTask=run.at===run.ids.length-1;
+    const isWriting=t.mode==="self", checked=locked || !!step.checked[i];
+    const list=paged?[i]:indices;
+    const format=!exam && m.practiceFormat;
+    const blocks=list.map(j=>{
+      const part=parts[j], value=partValue(val,j);
+      const reveal=!isWriting && (review || (paged && checked));
+      const ungraded=!!m.practiceFormat && conflict(t,j);
+      const frozen=locked || (paged && checked);
+      const examGroup=exam && !review ? ` data-exam-part tabindex="-1" role="group" aria-label="Пункт ${h(labelFor(t,j))}"${j===i?' aria-current="step"':""}` : "";
+      let prompt=part.insertion?"":stem(part.stem), response;
+      if (format==="tone" || format==="order") {
+        prompt="";
+        response=F.render(format,part,formatState(step,j,part,value),frozen,value,expected(t,j));
+      }else{
+        if(format==="gap") prompt=F.gap(part,value,reveal,expected(t,j).includes(value),opts(part));
+        if(format==="pairs"){
+          const previous=paged?indices.slice(0,indices.indexOf(j)).reverse().find(n=>step.checked[n] && expected(t,n).includes(partValue(val,n))):undefined;
+          const lastPair=previous===undefined?null:[parts[previous].pairWord || parts[previous].stem,describe(parts[previous],[partValue(val,previous)])];
+          const key=reveal && !expected(t,j).includes(value)?expected(t,j)[0]:value;
+          prompt=V.pair(part,key?describe(part,[key]):"",reveal,lastPair);
+        }
+        if(format==="clock") prompt=V.clock(part,reveal);
+        if(format==="radical") prompt='<p class="radical-name">Найдите графему <b>«'+h(part.stem.trim().replace(/[.。]+$/u,""))+'»</b>.</p>';
+        response=isWriting?writing(t,j,value,locked):controls(t,j,value,frozen,reveal,!review && (paged || j===i),format);
+      }
+      if(ungraded)response="";
+      const keyNote=part.keyNote && reveal ? '<p class="resource-note">'+h(part.keyNote)+'</p>' : "";
+      const original=(format==="tone" || format==="order") && !review ? `<details class="format-original"><summary>Как в бланке</summary><p>${h(m.instruction)}</p><div class="preserve">${h(part.stem)}</div><ol>${part.options.map(o=>"<li>"+h(o)+"</li>").join("")}</ol></details>` : "";
+      return `<section class="answer-block" data-item="${j}"${examGroup}>${paged?"":`<h3 class="part-label">Пункт ${h(labelFor(t,j))}</h3>`}${prompt}${response}${reveal || ungraded?verdict(t,j,value,format):""}${keyNote}${original}</section>`;
+    }).join("");
+    let body = blocks;
+    if(!parts.length) {
+      const old=typeof val==="string" && val && m.parts?.length;
+      body=`${m.stem?stem(m.stem):""}${old?`<div class="preserve old-prompts">${m.parts.map((p,j)=>h(labelFor(t,j)+". "+p.stem)).join("\n")}</div>`:""}${writing(t,null,val,locked)}`;
+    }
+    const nextTask=review ? (lastTask?`<a class="primary" href="${runHref(run.id)}">К результатам</a>`:button("review-next","Следующее задание","primary")) :
+      (lastTask?button("end-last","К результатам","primary"):button("next","Следующее задание","primary"));
+    let next=nextTask;
+    if(!review && !exam) {
+      if(paged && !lastPart) {
+        next=(isWriting || checked)?button("part-next","Дальше","primary"):"";
+      }
+      if(isWriting && !locked && (!paged || lastPart))next=button("check","Перейти к самопроверке","primary","",R.hasAnswer(val)?"":"disabled");
+      if(!isWriting && paged && !checked) {
+        next=(format || partValue(val,i) || !opts(parts[i]).length) ? button("commit-part","Проверить ответ","primary","",partValue(val,i)?"":"disabled") : "";
+      }
+      if (format && checked && !conflict(t,i) && partValue(val,i) && !expected(t,i).includes(partValue(val,i))) next+=button("retry-part","Попробовать снова","plain");
+      if(!locked && (!paged || !checked)){
+        if(format && paged && conflict(t,i)) next=button("skip-part",lastPart && lastTask?"К результатам":"Дальше","primary");
+        else next+=button(paged?"skip-part":"skip","Пропустить","plain");
+      }
+    }
+    const prev=paged && i!==indices[0]?button("part-prev","Назад","plain"):run.at>0?button(review?"review-prev":"prev","Назад","plain"):"";
+    return `${paged?sequence(run,t,indices,step):""}${body}
+      ${locked && isWriting?selfFeedback(t,run):locked && !isWriting && (!paged || lastPart)?detailed(t,run):""}
+      <div class="lesson-turn"><div>${prev}</div><div>${next}</div></div>`;
+  }
+  function questionView(run,review=false) {
+    const {t,p}=question(run,run.at), m=model(t);
+    const route=review?runHref(run.id):run.mode==="exam"?"#/archive":"#/practice";
+    const mode=review?"Разбор":run.mode==="exam"?"Полный вариант":"Практика";
+    const source=material(t,run,review);
+    const fullBrief=t.mode==="self" && m.instruction.length>160;
+    const positionPractice=run.mode==="practice" && !review && m.parts?.length && m.parts.every(p=>p.insertion);
+    const singleWord=positionPractice && m.parts.every(p=>p.insertion.word===m.parts[0].insertion.word);
+    const format=run.mode==="practice" && m.practiceFormat;
+    const titles={tone:"Какие тоны у этого слова?",order:"Как собрать высказывание?"};
+    const visual=V.descriptions[format];
+    const heading=(!review && (visual?.title || titles[format])) || (positionPractice ? (singleWord?"Где поставить "+m.parts[0].insertion.word+"?":"Где поставить слово?") : fullBrief?(t.topic==="Говорение"?"Устное задание":m.material?"Вопрос по тексту":"Письменное задание"):m.instruction);
+    const hints={tone:"Выберите тон каждого слога цифрами 0–4. Нажмите на иероглиф, чтобы изменить тон.",order:"Выбирайте фрагменты по порядку. Нажатие на фрагмент в собранной фразе убирает его.",gap:"Выберите слово и прочитайте предложение. До проверки слово можно заменить."};
+    const shortcutHint=(visual?.hint || hints[format] || "Клавиша на кнопке выбирает ответ.")+' <kbd>Пробел</kbd> или <kbd>Enter</kbd> — '+(format?"проверить и продолжить.":"дальше.");
+    return `<div class="lesson"><div class="lesson-top"><div><a href="${route}">${review?"К результатам":run.mode==="exam"?"К вариантам":"К темам"}</a><span>${mode}</span></div>${partNavigation(run,review)}</div>
+      <article class="exercise" aria-labelledby="exercise-title"${!review && t.mode==="auto"?' aria-describedby="exercise-keys"':""}${review?"":' tabindex="-1"'}><header><h1 id="exercise-title" class="${heading.length>105?"long-title":""}">${h(heading)}</h1>
+      ${!review && t.mode==="auto"?`<p id="exercise-keys" class="shortcut-hint">${shortcutHint}</p>`:""}</header>
+      ${fullBrief?`<div class="writing-brief preserve">${h(m.instruction)}</div>`:""}${m.lengthHint?`<p class="length-hint">${h(m.lengthHint)}</p>`:""}
+      ${m.requirements?`<details class="reading-source"><summary>Требования к работе</summary><div class="reading-text preserve">${h(m.requirements)}</div></details>`:""}
+      ${source?`<div class="lesson-material">${source}</div>`:""}
+      <div class="interactive">${interactive(run,review)}</div></article>
+      <div class="lesson-foot"><span>${h(stamp(p))} · № ${h(t.number)}</span>${review?"":button("finish",run.mode==="exam"?"Сдать вариант":"Завершить раунд","plain")}</div></div>`;
+  }
+  function confirmView(run){
+    const blankIds=run.ids.filter(id=>!R.hasAnswer(run.answers[id]));
+    const unavailable=blankIds.filter(id=>{const {t}=byTask.get(id);return t.missingAudio && !t.audioAlternative;}).length;
+    const blanks=blankIds.length-unavailable;
+    return `<section class="finish-box"><h1>${run.mode==="exam"?"Сдать вариант?":"Завершить раунд?"}</h1><p>Заполнено ${run.ids.length-blankIds.length} из ${run.ids.length}. ${blanks?`Останется без ответа ${taskCount(blanks)}.`:(unavailable?"":"Все задания заполнены.")} ${unavailable?`Для ${unavailable} заданий в архиве нет записи. Они будут отмечены отдельно.`:""} После завершения откроется разбор.</p><div>${button("submit","Завершить и проверить","primary")}<a class="outline" href="${runHref(run.id)}">Вернуться к заданиям</a></div></section>`;
+  }
+  function results(run){
+    const sum=R.summary(run), mistakes=R.learningProgress([run],byTask);
+    return `<section class="page-title"><h1>Результаты</h1><p>${h(run.title)} · ${taskCount(run.ids.length)}</p></section>
+      <div class="progress-strip">${[["correct","Верно"],["wrong","На повторение"],["self","Ждут самопроверки"],["skipped","Без ответа"],...(sum.unavailable?[["unavailable","Нет записи"]]:[])].map(([k,label])=>`<div><strong>${sum[k]}</strong><span>${label}</span></div>`).join("")}</div>
+      ${sum.self?`<div class="repeat"><div><h2>Самопроверка</h2><p>Сверьте свою работу с материалами задания и отметьте результат.</p></div>${button("pending","Открыть работу","primary")}</div>`:""}
+      <div class="section-head"><h2>Разбор по заданиям</h2>${mistakes.ids.length?button("repeat-run","Повторить ошибки","outline"):""}</div><div class="review-list">${run.ids.map((id,i)=>{
+        const {t}=byTask.get(id),m=run.marks[id]?.status||"skipped";
+        return `<a href="${runHref(run.id)}/review/${i}"><strong>${h(run.mode==="exam"?t.number:i+1)}</strong><span>${h(t.skill||t.topic)}</span><small class="status ${m}">${decision[m]}</small></a>`;
+      }).join("")}</div><div class="result-actions">${C.compareLink(run)}${button("again","Пройти ещё раз","outline")}<a href="#/progress">Все мои попытки</a></div>`;
+  }
+  pages.run=(id,sub,i)=>{
+    const run=runs.get(id);
+    if(!run)return `<div class="empty"><h1>Попытка не найдена</h1><p>Сохранённые попытки доступны в браузере, где вы их начали.</p><a href="#/archive">Выбрать вариант</a></div>`;
+    if(run.finished){
+      if(sub==="review"){
+        const n=Number(i);run.at=Number.isInteger(n)&&n>=0&&n<run.ids.length?n:0;
+        return questionView(run,true);
+      }
+      return results(run);
+    }
+    if(sub==="finish")return confirmView(run);
+    return questionView(run);
+  };
+  function jump(index){
+    const run=runNow();if(!run||run.finished)return;
+    run.at=Math.min(run.ids.length-1,Math.max(0,Number(index)||0));
+    save(run);render(true);
+  }
+  function review(index){
+    const run=runNow();if(!run?.finished)return;
+    location.hash=runHref(run.id)+"/review/"+Math.min(run.ids.length-1,Math.max(0,Number(index)||0));
+  }
+  handlers.jump=jump;handlers["review-jump"]=review;
+  handlers.prev=()=>jump(runNow().at-1);handlers.next=()=>jump(runNow().at+1);
+  handlers["review-prev"]=()=>review(runNow().at-1);handlers["review-next"]=()=>review(runNow().at+1);
+  handlers.finish=()=>{const run=runNow();if(run && !run.finished)location.hash=runHref(run.id)+"/finish";};
+  function refreshArea(run,focus) {
+    const area=main.querySelector(".interactive");
+    if(!area)return;
+    const openClock=area.querySelector(".clock-source[open]")?.closest("[data-item]")?.dataset.item;
+    area.innerHTML=interactive(run,run.finished);
+    if(openClock!==undefined)area.querySelector(`[data-item="${openClock}"] .clock-source`)?.setAttribute("open","");
+    const passage=main.querySelector("[data-guided-passage]");
+    if(passage && !run.finished){
+      const {t}=question(run,run.at), quotes=currentQuotes(t,run);
+      passage.innerHTML=V.passage(model(t).material,quotes);
+      if(focus===".quick-verdict" && quotes.length)passage.closest("details").open=true;
+    }
+    if(focus){
+      const el=area.querySelector(focus);
+      if(el){if(!el.matches("button,textarea,input"))el.tabIndex=-1;el.focus({preventScroll:true});}
+    }
+  }
+  function savePart(run,t,i,value) {
+    const values=Array.isArray(run.answers[t.id])?run.answers[t.id].slice():[];
+    values[i]=value;
+    run.answers[t.id]=values;
+  }
+  function checkStep(run,t,i) {
+    const step=stepFor(run,t);
+    step.checked[i]=true;
+    if(R.partIndices(t,run).every(j=>step.checked[j]))grade(run,t.id);
+    save(run);
+    refreshArea(run,".quick-verdict");
+  }
+  function activateExamPart(block) {
+    if (!block || block.getAttribute("aria-current")==="step") return;
+    const run=runNow();
+    const {t}=question(run,run.at);
+    const area=block.closest(".interactive");
+    const previous=area.querySelector("[data-exam-part][aria-current]");
+    if (previous) {
+      previous.removeAttribute("aria-current");
+      for (const option of previous.querySelectorAll("[aria-keyshortcuts]")) option.removeAttribute("aria-keyshortcuts");
+    }
+    block.setAttribute("aria-current","step");
+    for (const option of block.querySelectorAll("[data-shortcut]")) option.setAttribute("aria-keyshortcuts",option.dataset.shortcut);
+    stepFor(run,t).at=Number(block.dataset.item);
+    save(run);
+  }
+  main.addEventListener("focusin", event => activateExamPart(event.target.closest("[data-exam-part]")));
+
+  main.addEventListener("keydown", event => {
+    const target=event.target;
+    const exercise=target.closest(".exercise[tabindex]");
+    if (!exercise || event.defaultPrevented || event.isComposing || event.keyCode===229 ||
+        event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || target.isContentEditable) return;
+    // Leave native activation, typing, media playback and disclosure controls intact.
+    if (target.closest('input, textarea, select, audio, video, summary, a, [role="textbox"], [contenteditable="true"]')) return;
+    const focusedButton=target.closest("button");
+    if (focusedButton && !focusedButton.matches(".answer-option,.format-button")) return;
+    const part=exercise.querySelector('[data-exam-part][aria-current="step"]') || exercise.querySelector(".answer-block");
+    const run=runNow();
+    if (!run || run.finished) return;
+
+    if (event.key==="Backspace" && part?.querySelector(".undo-fragment:enabled")) {
+      event.preventDefault();
+      if (!event.repeat) part.querySelector(".undo-fragment").click();
+      return;
+    }
+    if (event.key.length===1 && answerKeys.includes(event.key)) {
+      const option=part?.querySelector(`button[data-shortcut="${event.key}"]:enabled`);
+      if (!option) return;
+      event.preventDefault();
+      if (event.repeat) return;
+      option.click();
+      if (run.mode==="exam") {
+        part.focus({preventScroll:true});
+        option.scrollIntoView({block:"nearest"});
+      } else {
+        exercise.querySelector(".quick-verdict")?.scrollIntoView({block:"nearest"});
+      }
+      return;
+    }
+    if (event.key!=="Enter" && event.key!==" ") return;
+    // Tab can focus any answer. Enter/Space must still select that answer natively.
+    if (focusedButton && (focusedButton.matches(".format-button") || focusedButton.getAttribute("aria-pressed")!=="true")) return;
+    const following=part?.nextElementSibling;
+    const nextPart=following?.matches("[data-exam-part]") ? following : null;
+    const next=exercise.querySelector('.lesson-turn :is([data-do="commit-part"],[data-do="part-next"],[data-do="next"],[data-do="end-last"],[data-do="skip-part"].primary):enabled');
+    if (!nextPart && !next) return;
+    event.preventDefault();
+    if (event.repeat) return;
+    if (nextPart) {
+      nextPart.focus({preventScroll:true});
+      nextPart.scrollIntoView({block:"nearest"});
+    } else {
+      next.click();
+    }
+  });
+  handlers.choose=(key,el)=>{
+    const run=runNow();if(!run || run.finished)return;
+    const {t}=question(run,run.at),i=Number(el.dataset.part),part=partsFor(t,run)[i];
+    if(!part || (model(t).practiceFormat && conflict(t,i)) || run.marks[t.id] || !opts(part).some(o=>o.key===key))return;
+    const step=stepFor(run,t);
+    if(run.mode==="practice" && (step.at!==i || step.checked[i]))return;
+    if(run.mode==="exam") activateExamPart(el.closest("[data-exam-part]"));
+    savePart(run,t,i,key);
+    if(run.mode==="practice"){
+      const format=model(t).practiceFormat;
+      if(format){
+        save(run);refreshArea(run,format==="gap"?".gap-sentence":'.answer-option[aria-pressed="true"]');
+      }else checkStep(run,t,i);
+      return;
+    }
+    save(run);
+    // Keep a long exam page and its media in place while changing one selection.
+    const group=el.closest(".choices");
+    for(const btn of group.querySelectorAll(".answer-option")){
+      const selected=btn===el;
+      btn.classList.toggle("chosen",selected);
+      btn.setAttribute("aria-pressed",String(selected));
+    }
+    if (!el.closest(".exercise").contains(document.activeElement)) el.closest("[data-exam-part]").focus({preventScroll:true});
+  };
+  handlers["format-edit"]=(raw,el)=>{
+    const run=runNow();
+    if(!run || run.finished || run.mode!=="practice") return;
+    const {t}=question(run,run.at), kind=model(t).practiceFormat, step=stepFor(run,t), i=step.at;
+    if(!["tone","order"].includes(kind) || run.marks[t.id] || step.checked[i] || Number(el.closest("[data-item]")?.dataset.item)!==i) return;
+    const part=model(t).parts[i], value=partValue(run.answers[t.id],i), n=Number(raw);
+    if(!Number.isInteger(n)) return;
+    const draft=F.change(kind,part,formatState(step,i,part,value),el.dataset.op,n);
+    if(!draft) return;
+    (step.drafts ||= {})[i]=draft;
+    savePart(run,t,i,F.encode(kind,part,draft.digits,expected(t,i)));
+    save(run);refreshArea(run,".format-editor");
+  };
+  handlers["retry-part"]=()=>{
+    const run=runNow();
+    if(!run || run.finished || run.mode!=="practice") return;
+    const {t}=question(run,run.at), step=stepFor(run,t), i=step.at, value=partValue(run.answers[t.id],i);
+    if(!model(t).practiceFormat || conflict(t,i) || !step.checked[i] || !value || expected(t,i).includes(value)) return;
+    delete run.marks[t.id];delete step.checked[i];
+    if(step.drafts) delete step.drafts[i];
+    savePart(run,t,i,"");save(run);refreshArea(run,".step-line");
+  };
+  handlers["commit-part"]=()=>{
+    const run=runNow();if(!run || run.finished || run.mode!=="practice")return;
+    const {t}=question(run,run.at),step=stepFor(run,t);
+    if(!run.marks[t.id] && !step.checked[step.at] && partValue(run.answers[t.id],step.at))checkStep(run,t,step.at);
+  };
+  function moveStep(delta) {
+    const run=runNow();if(!run || run.finished)return;
+    const {t}=question(run,run.at),step=stepFor(run,t);
+    const indices=R.partIndices(t,run);
+    step.at=indices[Math.max(0,Math.min(indices.indexOf(step.at)+delta,indices.length-1))];
+    save(run);
+    refreshArea(run,".step-line");
+    const row=main.querySelector(".step-line");
+    if(row && row.getBoundingClientRect().top<0)row.scrollIntoView({block:"start"});
+  }
+  handlers["part-next"]=()=>moveStep(1);
+  handlers["part-prev"]=()=>moveStep(-1);
+  handlers["skip-part"]=()=>{
+    const run=runNow();if(!run || run.finished || run.mode!=="practice")return;
+    const {t}=question(run,run.at),step=stepFor(run,t);
+    if(run.marks[t.id])return;
+    if(t.mode==="auto"){
+      if(step.drafts) delete step.drafts[step.at];
+      savePart(run,t,step.at,"");
+      step.checked[step.at]=true;
+      if(R.partIndices(t,run).every(j=>step.checked[j]))grade(run,t.id);
+    }
+    if(step.at!==R.partIndices(t,run).at(-1)){moveStep(1);return;}
+    if(t.mode==="self")grade(run,t.id);
+    save(run);
+    if(run.marks[t.id]?.status==="self"){refreshArea(run,".writing-check");return;}
+    if(run.at<run.ids.length-1)jump(run.at+1);else handlers["end-last"]();
+  };
+  handlers["end-last"]=()=>{
+    const run=runNow();
+    if(run.mode==="practice" && run.ids.every(id=>run.marks[id])) handlers.submit();
+    else handlers.finish();
+  };
+  handlers.check=()=>{
+    const run=runNow();if(!run||run.mode!=="practice"||run.finished)return;
+    const {t}=question(run,run.at);
+    if(t.mode!=="self" || !R.hasAnswer(run.answers[t.id]) || run.marks[t.id])return;
+    grade(run,t.id);save(run);render();
+    main.querySelector(".feedback")?.scrollIntoView({block:"nearest"});
+  };
+  handlers.skip=()=>{
+    const run=runNow();if(!run||run.finished)return;
+    if(run.at===run.ids.length-1) handlers.finish();else jump(run.at+1);
+  };
+  handlers.self=status=>{
+    const run=runNow();if(!run||!["correct","wrong"].includes(status))return;
+    const {t}=question(run,run.at);
+    if(t.mode!=="self"||!run.marks[t.id]||!R.hasAnswer(run.answers[t.id]))return;
+    setMark(run,t.id,status);save(run);render();
+  };
+  handlers.submit=()=>{
+    const run=runNow();if(!run||run.finished)return;
+    for(const id of run.ids){
+      if(!run.marks[id])grade(run,id);
+    }
+    run.finished=true;
+    save(run);
+    if(location.hash===runHref(run.id)) render(true);
+    else location.hash=runHref(run.id);
+  };
+  handlers.pending=()=>{const run=runNow();review(run.ids.findIndex(id=>run.marks[id]?.status==="self"));};
+  handlers["repeat-run"]=()=>{
+    const plan=R.learningProgress([runNow()],byTask);
+    start("practice","Работа над ошибками",plan.ids,null,plan.partScope);
+  };
+  handlers.again=()=>{
+    const run=runNow();
+    start(run.mode,run.title,run.ids,run.paperId,run.partScope);
+  };
+  Object.assign(C,{labelFor,describe});
+  main.addEventListener("input",e=>{
+    const el=e.target, slot=el.dataset.response;
+    if(slot===undefined)return;
+    const run=runNow();if(!run||run.finished)return;
+    const {t}=question(run,run.at);if(run.marks[t.id])return;
+    if(slot==="text")run.answers[t.id]=el.value;
+    else{
+      const values=Array.isArray(run.answers[t.id])?run.answers[t.id].slice():[];
+      values[Number(slot)]=el.value;run.answers[t.id]=values;
+    }
+    save(run);
+    const check=main.querySelector('[data-do="check"]');
+    if(check)check.disabled=!R.hasAnswer(run.answers[t.id]);
+    const commit=main.querySelector('[data-do="commit-part"]');
+    if(commit)commit.disabled=!el.value.trim();
+  });
+})();

@@ -1,0 +1,187 @@
+/* Pure rules, also used by the Node checks. */
+(function (scope) {
+  "use strict";
+  const plural = (n, one, few, many) => {
+    const tail = n % 100, last = n % 10;
+    return last === 1 && tail !== 11 ? one : last >= 2 && last <= 4 && (tail < 12 || tail > 14) ? few : many;
+  };
+  const numeral = (n, forms) => n + " " + plural(n, ...forms);
+  const year = value => value.slice(0, 4) + "/" + value.slice(-2);
+  function inGrade(group, selected) {
+    if (!selected) return true;
+    const bounds = group.split(/[-–—]/).map(Number);
+    return Number(selected) >= bounds[0] && Number(selected) <= (bounds[1] || bounds[0]);
+  }
+  function matches(paper, filters) {
+    return (!filters.year || paper.year === filters.year) && (!filters.stage || paper.stage === filters.stage) && inGrade(paper.grade, filters.grade);
+  }
+  function normalized(value) {
+    return String(value ?? "").normalize("NFKC").toLocaleLowerCase("ru").trim().replace(/[ \t\n\r\u00a0]+/g, " ");
+  }
+  function comparable(value, unordered = false) {
+    const s = normalized(value);
+    if (!/^\d+(?:[\s,;.、/|\-]+\d+)*$/u.test(s)) return s;
+    const tokens = s.match(/\d+/g);
+    if (unordered) tokens.sort((a,b) => Number(a) - Number(b));
+    return tokens.join("|");
+  }
+  function same(value, expected, accepted = [], unordered = false) {
+    return !!normalized(value) && [expected, ...accepted].some(key => comparable(value, unordered) === comparable(key, unordered));
+  }
+  function evaluate(task, answer, indices) {
+    if (task.mode !== "auto") return null;
+    if (task.parts?.length) {
+      const details = task.parts.map((part, i) => {
+        const label = task.layout?.parts?.[i]?.label || part.label;
+        if (task.layout?.conflictParts?.includes(label)) return null;
+        return same(answer?.[i], part.answer, part.accepted || [], !!part.unordered);
+      });
+      const graded = indices ? indices.map(i => details[i]) : details;
+      return {correct: graded.every(result => result !== false) && graded.includes(true), details};
+    }
+    return {correct: same(answer, task.answer, task.accepted || [], !!task.unordered)};
+  }
+  function partIndices(task, run) {
+    const indices = (task.layout?.parts || task.parts || []).map((_, i) => i);
+    const selected = run.partScope?.[task.id];
+    return Array.isArray(selected) ? indices.filter(i => selected.includes(i)) : indices;
+  }
+
+  function partOutcomes(task, run) {
+    const indices = partIndices(task, run);
+    const answer = run.answers[task.id];
+    const {details} = evaluate(task, answer, indices);
+    return details.map((ok, i) => {
+      if (!indices.includes(i)) return "outside";
+      if (ok === null) return "disputed";
+      if (!hasAnswer(answer?.[i])) return "skipped";
+      return ok ? "correct" : "wrong";
+    });
+  }
+
+  function autoStatus(task, run) {
+    const result=evaluate(task,run.answers[task.id],partIndices(task,run));
+    if(result.correct)return "correct";
+    if(result.details && !partOutcomes(task,run).some(status=>status==="wrong" || status==="correct"))return "skipped";
+    return "wrong";
+  }
+
+  // Merge only graded responses. A later attempt can cover just one original letter.
+  function learningProgress(runs, byTask) {
+    const evidence = new Map();
+    for (const run of runs) {
+      for (const [id, mark] of Object.entries(run.marks)) {
+        const task = byTask.get(id)?.t;
+        if (!task || !["correct", "wrong"].includes(mark.status)) continue;
+        const statuses = task.mode === "auto" && task.parts?.length ? partOutcomes(task, run) : [mark.status];
+        const latest = evidence.get(id) || [];
+        statuses.forEach((status, i) => {
+          if (!["correct", "wrong"].includes(status)) return;
+          if (!latest[i] || latest[i].time <= mark.time) latest[i] = {time:mark.time, status};
+        });
+        if (latest.length) evidence.set(id, latest);
+      }
+    }
+    const ids = [], partScope = {};
+    let correct = 0;
+    for (const [id, latest] of evidence) {
+      const task = byTask.get(id).t;
+      const wrong = latest.flatMap((entry, i) => entry.status === "wrong" ? [i] : []);
+      if (wrong.length) {
+        ids.push(id);
+        if (task.mode === "auto" && task.parts?.length) partScope[id] = wrong;
+      } else if (task.mode !== "auto" || !task.parts?.length ||
+          evaluate(task, []).details.every((v, i) => v === null || latest[i]?.status === "correct")) {
+        correct++;
+      }
+    }
+    return {checked:evidence.size, correct, ids, partScope};
+  }
+
+  function hasAnswer(value) {
+    return Array.isArray(value) ? value.some(v => normalized(v)) : !!normalized(value);
+  }
+  function filled(task, answer) {
+    return task.parts?.length && task.mode === "auto" ? task.parts.every((_, i) => normalized(answer?.[i])) : hasAnswer(answer);
+  }
+  function sample(items, count, random = Math.random) {
+    const pool = items.slice();
+    for (let i = 0; i < Math.min(pool.length, count); i++) {
+      const next = i + Math.floor(random() * (pool.length - i));
+      [pool[i], pool[next]] = [pool[next], pool[i]];
+    }
+    return pool.slice(0, count);
+  }
+  // Draw one task per selected kind each pass, redistributing spare places as pools empty.
+  function mixedSample(groups, count, random = Math.random) {
+    const pools = groups.filter(group => group.length).map(group => sample(group, count, random));
+    const limit = Math.max(count, pools.length);
+    const chosen = [];
+    while (chosen.length < limit) {
+      const available = pools.filter(pool => pool.length);
+      if (!available.length) break;
+      for (const pool of sample(available, limit - chosen.length, random)) chosen.push(pool.pop());
+    }
+    return sample(chosen, chosen.length, random);
+  }
+  function category(topic = "") {
+    const t = topic.toLowerCase();
+    if (/аудир|слух|аудио/.test(t)) return "Аудирование";
+    if (/устн|говорен|монолог|устная/.test(t)) return "Говорение";
+    if (/творч|письм|сочинен|эссе/.test(t)) return "Письмо";
+    if (/фонет|слог|(?:^|[^а-яё])тон|пиньин|транскрип|инициал|финал|паллади|произношен/.test(t)) return "Фонетика";
+    if (/иероглиф|черт|черты|графем|ключи|график|написание/.test(t)) return "Иероглифика";
+    if (/текст|чтени|прочитан/.test(t)) return "Чтение";
+    if (/страновед|культур|реалии|географ|истори|литератур|праздник|обычаи/.test(t)) return "Страноведение";
+    if (/идиом|чэнъюй|фразеолог|пословиц|лексик|словосочет|сочета|синоним|антоним|смысл|значени|толкован|завершение фраз|перевод|тематич|лишн|омоним|словообразов/.test(t)) return "Лексика и перевод";
+    if (/граммат|предлог|послелог|местоимен|нареч|суффикс|отриц|структур|служеб|сч[её]тн|частиц|модифик|морфем|член|глагол|синтакс|ошиб|подстанов|пропуск|предложен|порядок|союз|дополнени|сравнени|прилагател|числител/.test(t)) return "Грамматика";
+    return "Другие задания";
+  }
+function choiceText(task, label, value) {
+  if (!/^\d+$/.test(value ?? "") || !task.parts?.length) return "";
+  const normalizedLabel = s => s.toUpperCase().replace(/[АВСЕ]/g,c=>({"А":"A","В":"B","С":"C","Е":"E"})[c]);
+  const lines = task.prompt.split("\n");
+  const marker = /^\s*([A-EАВСЕ])\s*[.．。)）、:：]/i;
+  function options(line) {
+    if (!line || /[A-EАВСЕ]\s*[。．]/i.test(line.replace(marker,""))) return [];
+    const markers = [...line.matchAll(/(?:^|\s)(\d{1,2})[)）]\s*/gu)];
+    if (markers.length<2 || markers.some((m,i)=>Number(m[1])!==i+1)) return [];
+    const values = markers.map((m,i)=>line.slice(m.index+m[0].length,markers[i+1]?.index ?? line.length).trim());
+    if(values.some(s=>!s || s.length>140))return [];
+    return values;
+  }
+  const local=lines.filter(l=>{const m=l.match(marker);return m && normalizedLabel(m[1])===normalizedLabel(label);});
+  if(local.length!==1)return "";
+  const at=lines.indexOf(local[0]);
+  const continuation=lines[at+1]?.trim();
+  const nextLines=lines.slice(at+1).filter(line=>line.trim().length);
+  // A wrapped row may contain more choices than the first line; leave it to the source.
+  if (continuation && /^\d+[)）]/u.test(continuation)) return "";
+  const own=options(local[0]);
+  if(own.length && (nextLines.length===0 || marker.test(nextLines[0]) || !nextLines[0].includes(")"))) return own[Number(value)-1] || "";
+  const common=lines.filter(l=>/^\s*1[)）]/u.test(l));
+  if(common.length!==1 || lines.indexOf(common[0])>=at) return "";
+  return options(common[0])[Number(value)-1] || "";
+}
+
+  function summary(run) {
+    const result = {correct:0, wrong:0, skipped:0, self:0, unavailable:0};
+    for (const id of run.ids) {
+      const mark = run.marks[id]?.status;
+      if (mark && mark in result) result[mark]++;
+      else if (run.finished) result.skipped++;
+    }
+    return result;
+  }
+  function latestMarks(runs) {
+    const marks = new Map();
+    for (const run of runs) for (const [id, mark] of Object.entries(run.marks)) {
+      if (!["correct", "wrong"].includes(mark.status)) continue;
+      if (!marks.has(id) || marks.get(id).time <= mark.time) marks.set(id, mark);
+    }
+    return marks;
+  }
+  const api = {plural, numeral, year, matches, normalized, evaluate, hasAnswer, filled, sample, mixedSample, category, choiceText, summary, latestMarks, partIndices, partOutcomes, autoStatus, learningProgress};
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else scope.EloRules = api;
+})(globalThis);
