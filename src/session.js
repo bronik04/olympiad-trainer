@@ -130,7 +130,8 @@
     const part=model(t).parts[i];
     if (t.display?.errorSegments) return C.spbuFragments(t,i,value,locked,reveal ? expected(t,i) : [],active);
     if (part.textInput) {
-      const check=canCommit?button("commit-part","Проверить","primary","",value.trim()?"":"disabled"):"";
+      const checkLabel=t.parts?.[i]?.inputKind==="correction"?"Проверка":"Проверить";
+      const check=canCommit?button("commit-part",checkLabel,"primary","",value.trim()?"":"disabled"):"";
       return `<div class="spbu-entry"><label class="manual-response">${h(t.display?.label || "Ваш ответ")}<input type="text"${t.display?.numeric?' inputmode="numeric"':""} data-response="${i}" data-text-answer value="${h(value)}" autocomplete="off" spellcheck="false" ${locked?"readonly":""}></label>${check}</div>`;
     }
     if(part.insertion) return insertionControls(t,i,value,locked,reveal,active);
@@ -161,6 +162,10 @@
   function verdict(t,i,value,format) {
     if(conflict(t,i))return `<p class="quick-verdict" role="status"><strong>Расхождение в ключе · без оценки</strong><span>${h(model(t).parts[i].conflictNote || "Этот пункт исключён из автоматической оценки.")}</span></p>`;
     const ok=R.partCorrect(t,i,value);
+    if (t.parts[i].inputKind === "correction") {
+      const result = ok ? "Верно" : value ? "Ответ не засчитан" : "Пункт пропущен";
+      return `<p class="quick-verdict ${ok?"positive":value?"negative":"neutral"}" role="status"><strong>${result}</strong>${ok?"":"<span>Возможный ответ — "+h(t.parts[i].answer)+"</span>"}</p>`;
+    }
     const part=model(t).parts[i], keys=expected(t,i);
     const answer=describe(part,keys);
     const message=ok?"Верно":value?"Неверно":"Пункт пропущен";

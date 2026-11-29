@@ -40,9 +40,16 @@
   const validRun = run => run && typeof run.id === "string" && Array.isArray(run.ids) && run.ids.length && run.ids.every(id=>byTask.has(id)) && run.answers && run.marks;
   function restoreRun(run) {
     if (!validRun(run)) return;
+    // Open corrections used to store a single string, including unfinished drafts.
+    for (const id of Object.keys(run.answers)) {
+      if (byTask.get(id)?.t.parts?.[0]?.inputKind === "correction" && typeof run.answers[id] === "string") {
+        run.answers[id] = [run.answers[id]];
+      }
+    }
     for (const [id,mark] of Object.entries(run.marks)) {
       const task=byTask.get(id)?.t;
-      if ((task?.layout?.conflictParts?.length || task?.layout?.reviewedKeys) && ["correct","wrong"].includes(mark.status)) {
+      const oldSelfMark = mark.status === "self" && task?.parts?.[0]?.inputKind === "correction";
+      if (oldSelfMark || ((task?.layout?.conflictParts?.length || task?.layout?.reviewedKeys) && ["correct","wrong"].includes(mark.status))) {
         mark.status=R.autoStatus(task,run);
       }
     }

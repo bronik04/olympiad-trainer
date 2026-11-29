@@ -5,7 +5,9 @@
   C.solutionNote=(t,i,value)=>{
     if (t.origin==="unavailable" || t.layout?.parts?.[i]?.conflictNote) return "";
     let note;
-    if(C.school==="spbu") {
+    if(t.correctionExplanation) {
+      note={explanation:t.correctionExplanation};
+    } else if(C.school==="spbu") {
       note=t.mode==="self"?window.SpbuAuthored?.[t.id]:window.SpbuCulture?.describe(t,i,value) || window.SpbuExplanations?.describe(t,i,value);
     } else {
       note=window.EloNumbersStrokes?.describe(t,i,value) || window.EloVocabulary?.describe(t,i,value) || window.EloPhonetics?.describe(t,i,value) || window.EloListening?.describe(t,i,value) || window.EloReading?.describe(t,i,value) || window.EloExplanations?.describe(t,i,value);

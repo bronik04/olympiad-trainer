@@ -60,11 +60,12 @@
       if (part.inputKind === "pinyin") return pinyinKey(value);
       if (part.inputKind === "number") return value.replace(/\s+/g,"");
       if (part.inputKind === "sequence") return value.replace(/[\s,，、;]+/g,"");
-      if (part.inputKind === "sentence") return value.replace(/[\s,、;:!?。“”‘’「」『』《》"]/gu,"").replace(/\.$/u,"");
+      if (part.inputKind === "sentence" || part.inputKind === "correction") return value.replace(/[\s,、;:!?。“”‘’「」『』《》"]/gu,"").replace(/\.$/u,"");
       if (!/\p{Script=Han}/u.test(value)) return value;
       return value.replace(/(?<=\p{Script=Han}) +(?=\p{Script=Han})/gu, "").replace(/[。.!！?？]$/u,"");
     };
-    return same(clean(answer), clean(part.answer), (part.accepted || []).map(clean), !!part.unordered);
+    const value = clean(answer);
+    return !!value && (part.correctionPattern?.test(value) || same(value, clean(part.answer), (part.accepted || []).map(clean), !!part.unordered));
   }
   function evaluate(task, answer, indices) {
     if (task.mode !== "auto") return null;
