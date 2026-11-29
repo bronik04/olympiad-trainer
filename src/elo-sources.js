@@ -52,6 +52,20 @@
     const values=run.answers[t.id];
     return R.hasAnswer(Array.isArray(values)?values[i]:values);
   }
+  function warnBeforeChecking(t,run){
+    const missing=indices(t,run).filter(i=>!t.layout.conflictParts?.includes(C.labelFor(t,i)) && !filled(t,run,i));
+    if(!missing.length)return false;
+    const count=missing.length, first=missing[0];
+    const message=(count===1?"Остался ":"Осталось ")+R.numeral(count,["пункт","пункта","пунктов"])+" без ответа.";
+    const check=taskEl(t.id).querySelector('[data-do="check-answers"]');
+    if(check){
+      check.outerHTML='<div class="elo-check-warning"><p role="status">'+h(message)+' После проверки ответы изменить нельзя.</p><div>'+
+        button("elo-resume","Перейти к пункту "+partLabel(t,first,run),"primary",first)+
+        button("check-with-skips","Проверить с пропусками","plain")+'</div></div>';
+      taskEl(t.id).querySelector('[data-do="elo-resume"]').focus();
+    }
+    return true;
+  }
   function section(t,run,review){
     const m=t.layout;
     const requirements=m.requirements?'<details class="reading-source"><summary>Требования к работе</summary><div class="reading-text preserve">'+h(m.requirements)+'</div></details>':"";
@@ -165,7 +179,11 @@
     if(focus){
       const row=rowEl(run);
       const el=row?.querySelector(focus) || (focus===".writing-check"?section.querySelector(focus):null) || row;
-      if(el){if(!el.matches("button,input,textarea"))el.tabIndex=-1;el.focus({preventScroll:true});}
+      if(el){
+        if(!el.matches("button,input,textarea"))el.tabIndex=-1;
+        el.focus({preventScroll:true});
+        if(focus===".quick-verdict")el.scrollIntoView({block:"nearest"});
+      }
     }
     return true;
   }
@@ -181,6 +199,11 @@
     }
   }
   handlers["elo-focus"]=(raw,button)=>focusPart(currentRun(),button.dataset.task,Number(raw));
+  handlers["elo-resume"]=(raw,button)=>{
+    const run=currentRun(), id=button.closest("[data-elo-task]").dataset.eloTask;
+    refresh(run);
+    focusPart(run,id,Number(raw));
+  };
   for(const type of ["focusin","click","input"])main.addEventListener(type,event=>{
     const section=event.target.closest("[data-elo-task]"),run=currentRun();
     if(!section || !run)return;
@@ -215,5 +238,5 @@
     }
     if(action){event.preventDefault();if(!event.repeat)action.click();}
   });
-  C.eloSources={has:id=>byId.has(id),checksTogether,expand,page,focusIndex,refresh,restoreFocus};
+  C.eloSources={has:id=>byId.has(id),checksTogether,warnBeforeChecking,expand,page,focusIndex,refresh,restoreFocus};
 })();

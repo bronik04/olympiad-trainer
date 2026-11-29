@@ -40,12 +40,27 @@
   }
   function partCorrect(task, index, answer) {
     const part = task.parts[index];
+    if (part.textInput && part.inputKind === "regionCapital") {
+      const value = normalized(answer);
+      return [part.answer, ...(part.accepted || [])].some(key => {
+        const expected = normalized(key);
+        if (value === expected) return !!value;
+        const names = expected.split(/\s*,\s*/u);
+        if (names.length !== 2) return false;
+        const [region, capital] = names;
+        if (!value.startsWith(region) || !value.endsWith(capital)) return false;
+        // Match only the separator between the two names, keeping internal hyphens intact.
+        const separator = value.slice(region.length, value.length - capital.length);
+        return /^(?:\s+|\s*[,、;:/|–—-]\s*)$/u.test(separator);
+      });
+    }
     const clean = text => {
       const value = normalized(text);
       if (!part.textInput) return value;
       if (part.inputKind === "pinyin") return pinyinKey(value);
       if (part.inputKind === "number") return value.replace(/\s+/g,"");
       if (part.inputKind === "sequence") return value.replace(/[\s,，、;]+/g,"");
+      if (part.inputKind === "sentence") return value.replace(/[\s,、;:!?。“”‘’「」『』《》"]/gu,"").replace(/\.$/u,"");
       if (!/\p{Script=Han}/u.test(value)) return value;
       return value.replace(/(?<=\p{Script=Han}) +(?=\p{Script=Han})/gu, "").replace(/[。.!！?？]$/u,"");
     };

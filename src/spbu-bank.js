@@ -10,7 +10,9 @@
     const answers = (row.answers || []).map(String);
     const choice = value => options.length ? String(options.indexOf(value) + 1) : value;
     const view = window.SpbuExercises.describe(row);
-    const inputKind = /пиньинь/i.test(row.title) ? "pinyin" :
+    const inputKind = row.title === "Составьте предложение из частей" ? "sentence" :
+      /(?:провинцию|регион) и (?:её )?столицу/u.test(row.title) ? "regionCapital" :
+      /пиньинь/i.test(row.title) ? "pinyin" :
       /(?:число.*цифр|количество черт)/i.test(row.title) ? "number" :
       /(?:иероглифы с|порядок частей)/i.test(row.title) ? "sequence" : "";
     const part = {label: String(row.number), stem:view.stem, options, textInput:!options.length};

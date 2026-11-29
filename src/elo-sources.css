@@ -17,6 +17,10 @@
 .elo-task .answer-option { overflow-wrap: anywhere; min-height: 44px; }
 .elo-task .written-response { margin: 8px 0; }
 .elo-task .quick-verdict { margin: 9px 0 0; }
+.elo-body:has(.source-player) .quick-verdict { scroll-margin-top: 7rem; }
+.elo-check-warning { margin: 16px 0; padding: 14px; border: 1px solid var(--line); border-radius: 6px; }
+.elo-check-warning p { margin: 0 0 10px; }
+.elo-check-warning > div { display: flex; flex-wrap: wrap; gap: 6px 16px; }
 .elo-task .interactive > button { margin: 12px 0; }
 .elo-part-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; }
 .elo-part-actions .plain,.elo-part-actions .outline { padding: 6px 10px; font-size: .85rem; }

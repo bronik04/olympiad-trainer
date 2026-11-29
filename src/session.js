@@ -85,7 +85,7 @@
     const m=model(t);
     const sections=[];
     if(includeSource && t.audio && localFile(t.audio))sections.push(`<section class="media-source"><h2>${t.origin && t.transcript?"Учебная озвучка":"Аудиозапись"}</h2>${t.origin && t.transcript?'<p class="resource-note">Синтез речи по официальной расшифровке СПбГУ.</p>':""}<audio controls data-run="${h(run.id)}" preload="metadata" src="${h(localFile(t.audio))}" aria-label="Аудиозапись задания"></audio></section>`);
-    if (includeSource && t.origin && t.transcript) sections.push('<details class="reading-source"><summary>Расшифровка аудирования</summary><div lang="zh-Hans" class="reading-text preserve">'+h(t.transcript)+'</div></details>');
+    if (includeSource && t.origin && t.transcript && (review || run.mode==="practice")) sections.push('<details class="reading-source"><summary>'+(review?"Расшифровка аудирования":"Показать текст записи")+'</summary><div lang="zh-Hans" class="reading-text preserve">'+h(t.transcript)+'</div></details>');
     const sharedList=m.material?.startsWith("Все пункты задания\n");
     const materialText=sharedList?m.material.slice("Все пункты задания\n".length):m.material;
     const guided=run.mode==="practice" && m.practiceFormat==="reading";
@@ -154,7 +154,9 @@
   }
   function writing(t,i,value,locked) {
     const label=i===null?"Ваш ответ":"Ответ "+labelFor(t,i);
-    return `<label class="written-response"><span>${h(label)}</span><textarea data-response="${i===null?"text":i}" rows="${i===null?5:2}" ${locked?"readonly":""}>${h(value)}</textarea></label>`;
+    const slot=i===null?"text":i, rule=C.writingVolume?.ruleFor(t,i), id=`writing-volume-${t.id}-${slot}`;
+    return `<label class="written-response"><span>${h(label)}</span><textarea data-response="${slot}" rows="${i===null?5:2}"${rule?` aria-describedby="${h(id)}"`:""} ${locked?"readonly":""}>${h(value)}</textarea></label>`+
+      (rule?C.writingVolume.render(id,rule,value):"");
   }
   function verdict(t,i,value,format) {
     if(conflict(t,i))return `<p class="quick-verdict" role="status"><strong>Расхождение в ключе · без оценки</strong><span>${h(model(t).parts[i].conflictNote || "Этот пункт исключён из автоматической оценки.")}</span></p>`;
@@ -178,7 +180,8 @@
       const resolved=segments.map((s,j)=>h(s)+(part.insertion.keys[j]===chosen?inserted:"")).join("");
       sentence='<span class="resolved-sentence" lang="zh-Hans">'+resolved+'</span>';
     }
-    return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${ok?"":`<span>Верный ответ — ${h(answer)}</span>`}${sentence}</p>`;
+    const fragmentNote=part.fragments && t.explanation ? '<span class="format-explanation preserve">'+h(t.explanation)+'</span>' : "";
+    return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${ok?"":`<span>Верный ответ — ${h(answer)}</span>`}${sentence}${fragmentNote}</p>`;
   }
   function studyNotes(t,showTranscript=true) {
     return `${t.explanation?`<div class="preserve">${h(t.explanation)}</div>`:""}${images(t.keyImages,"Фрагмент официального решения")}${showTranscript && t.transcript && !t.origin?`<details><summary>Текст аудиозаписи</summary><div class="preserve">${h(t.transcript)}</div></details>`:""}${reference(t)}`;
@@ -264,6 +267,7 @@
       const old=typeof val==="string" && val && m.parts?.length;
       body=`${t.display?C.spbuStem(t, stem):m.stem?stem(m.stem):""}${old?`<div class="preserve old-prompts">${m.parts.map((p,j)=>h(labelFor(t,j)+". "+p.stem)).join("\n")}</div>`:""}${writing(t,null,val,locked)}`;
     }
+    if(isWriting && C.writingMail)body+=C.writingMail.render(t,val);
     if(grouped){
       if(!parts.length)body='<section class="answer-block" data-item="0" tabindex="-1">'+body+'</section>';
       if(locked)body+=isWriting?selfFeedback(t,run,false):detailed(t,run,false);
@@ -577,14 +581,17 @@
     grade(run,t.id);save(run);if(C.eloSources?.refresh(run,".writing-check"))return;render();
     main.querySelector(".feedback")?.scrollIntoView({block:"nearest"});
   };
-  handlers["check-answers"]=()=>{
+  function checkReading(allowSkips){
     const run=runNow();if(!run || run.finished)return;
     const {t}=question(run,run.at);
     if(!C.eloSources?.checksTogether(t,run) || run.marks[t.id] || !R.hasAnswer(run.answers[t.id]))return;
+    if(!allowSkips && C.eloSources.warnBeforeChecking?.(t,run))return;
     grade(run,t.id);
     save(run);
     refreshArea(run,".quick-verdict");
-  };
+  }
+  handlers["check-answers"]=()=>checkReading(false);
+  handlers["check-with-skips"]=()=>checkReading(true);
   handlers.skip=()=>{
     const run=runNow();if(!run||run.finished)return;
     const next=adjacent(run,1);if(next<0) handlers.finish();else jump(next);
@@ -621,6 +628,7 @@
     if(slot===undefined)return;
     const run=runNow();if(!run||run.finished)return;
     const {t}=question(run,run.at);if(run.marks[t.id])return;
+    if(el.matches("textarea"))C.writingVolume?.update(el,t);
     if(slot==="text")run.answers[t.id]=el.value;
     else{
       const values=Array.isArray(run.answers[t.id])?run.answers[t.id].slice():[];
@@ -628,6 +636,7 @@
     }
     save(run);
     const section=el.closest("[data-elo-task]") || main;
+    if(t.mode==="self")C.writingMail?.update(section,t,run.answers[t.id]);
     const check=section.querySelector('[data-do="check"],[data-do="check-answers"]');
     if(check)check.disabled=!R.hasAnswer(run.answers[t.id]);
     const commit=(el.closest("[data-item]") || section).querySelector('[data-do="commit-part"]');

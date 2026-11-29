@@ -152,6 +152,10 @@ footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:w
 .manual-response,.written-response{display:block;margin-top:14px}.manual-response input,.written-response textarea{font:inherit;border:1px solid #aca495;border-radius:6px;padding:10px;color:var(--ink);background:white}
 .manual-response input{display:block;width:6em}.written-response span{display:block;color:var(--muted);font-weight:600;font-size:.88rem;margin-bottom:.4em}.written-response textarea{width:100%;display:block;resize:vertical}
 .interactive>.written-response,.old-prompts{margin-top:19px}
+.writing-volume{margin:.4rem 0 .8rem;color:var(--muted);font-size:.86rem;overflow-wrap:anywhere}
+.writing-volume-line{display:flex;flex-wrap:wrap;gap:0 1rem;align-items:baseline}
+.writing-volume-line strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.writing-volume p{margin:.15rem 0 0}.writing-volume-warning{color:var(--red)}.writing-volume-warning:empty{margin:0}
 .quick-verdict{display:flex;align-items:baseline;flex-wrap:wrap;gap:5px 14px;font-size:.95rem;margin:16px 0 0;overflow-wrap:anywhere}.positive{color:var(--jade)}.negative{color:var(--red)}.quick-verdict>span{color:var(--ink)}
 .lesson-turn{margin-top:24px;border-top:1px solid var(--line);padding-top:14px;min-height:55px}
 .lesson-turn>div{flex-wrap:wrap;gap:14px}.lesson-turn .plain,.lesson-foot .plain{font-size:.88rem}
@@ -283,3 +287,9 @@ footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:w
 .round-topics li{border-top:1px solid var(--line);padding:7px 0;overflow-wrap:anywhere}
 .round-topics strong,.round-topics span{display:block}.round-topics span{color:var(--muted);font-size:.9rem}
 .quick-verdict.neutral,.answer-review .neutral{color:var(--muted)}
+.writing-mail { margin-block: 14px; }
+.writing-mail a[aria-disabled="true"] { opacity: .6; }
+.writing-mail details { margin-top: 6px; color: var(--muted); font-size: .9rem; }
+.writing-mail summary { cursor: pointer; }
+.writing-mail p { margin: 6px 0; overflow-wrap: anywhere; }
+.mail-copy-text { display: block; white-space: pre-wrap; color: var(--ink); user-select: all; }
