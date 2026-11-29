@@ -96,6 +96,13 @@
         view.stem = "";
       }
       view.hint = letters ? "Введите буквы всех подходящих знаков слева направо, без пробелов." : "Введите номера всех подходящих знаков слева направо, без пробелов.";
+      if (letters) {
+        view.sequence = [...context.matchAll(/([a-z])\s+(\p{Script=Han})/gu)].map(m=>({label:m[1]+" · "+m[2],text:m[1]}));
+        if (view.sequence.length) {
+          view.material = "";
+          view.hint = "Нажмите на подходящие иероглифы слева направо. Буквы также можно ввести с клавиатуры.";
+        }
+      }
       view.label = letters ? "Буквы знаков" : "Номера знаков"; view.numeric = !letters;
       view.imageTitle = view.materialTitle = "Иероглифы для выбора";
     } else if (/^Запишите.*пиньинь/u.test(title)) {
@@ -106,10 +113,12 @@
     else if (/число.*цифрами/u.test(title)) {view.label = "Число цифрами"; view.numeric = true;}
     else if (/число (по-китайски|иероглифами)/u.test(title)) view.label = "Число иероглифами";
     else if (title === "Запишите порядок частей предложения") {
-      view.hint = "Прочитайте три части. Введите их буквы в порядке, в котором они образуют предложение.";
+      view.hint = "Нажимайте на части в порядке, в котором они образуют предложение. Буквы также можно ввести с клавиатуры.";
+      view.sequence = row.prompt.split("\n").map(s=>({label:s.trim(),text:s.trim().slice(0,1)}));
       view.label = "Порядок букв A, B, C"; view.material = ""; view.lines = true;
     } else if (title === "Составьте предложение из частей") {
       view.label = "Предложение по-китайски";
+      view.hint = "Нажимайте на слова по порядку или введите предложение с клавиатуры.";
       view.words = row.prompt.replace(/[。.]$/u,"").split(/[\s,，、]+/u).filter(Boolean); view.stem = "";
     } else if (title === "Составьте предложение с указанной конструкцией") {
       const pair = row.prompt.match(/^(.+?)\s*[（(](.+?)[）)]\s*$/u);
@@ -121,7 +130,7 @@
       view.heading = "Выберите "+object+" для пропуска "+view.gap;
       view.materialTitle = "Текст с пропусками"; view.stem = "";
     } else if (/^(?:A —|Варианты:|Банк слов из оригинала:)/u.test(context) || title==="Выберите подходящий синоним") {
-      view.wordBank = context.replace(/^(Варианты:|Банк слов из оригинала:)\s*/u,"").split(/\.\s|\.$/u)[0].split(/[,，/]/u).map(s=>s.trim()).filter(Boolean);
+      view.wordBank = context.replace(/^(Варианты:|Банк слов из оригинала:)\s*/u,"").split(/[.。](?:\s|$)/u)[0].split(/[,，/]/u).map(s=>s.trim()).filter(Boolean);
       view.material = "";
       if (context.startsWith("A —")) view.hint = "Запишите частицы по порядку. Можно ввести иероглифы или латинские буквы из списка.";
     } else if (/^В(?:пишите|ведите) /u.test(context) || /^Напишите \d/u.test(context)) {
@@ -169,6 +178,15 @@
     if (view.brief && /^Переведите (?:следующий )?текст(?: на русский язык)?[. ]*$|^Переведите текст на русский язык[. ]*$/iu.test(view.brief)) view.brief = "";
     if (view.gap) view.questionFirst = false;
     if (view.wordBank && context.startsWith("A —")) view.label = "Частицы или буквы по порядку";
+    if (!choices && !view.wordBank) {
+      const named = title.match(/^(?:Вставьте|Выберите) ([\p{Script=Han}]+(?:, [\p{Script=Han}]+)* или [\p{Script=Han}]+)$/u);
+      if (named) view.wordBank = named[1].split(/, | или /u);
+    }
+    if (!choices && view.wordBank?.length) {
+      view.heading = view.heading.replace(/^Впишите /u,"Выберите ");
+      const multiple = [...view.stem.matchAll(gapPattern)].length>1;
+      view.hint = multiple ? "Выбирайте слова по порядку. Чтобы заменить слово, нажмите на пропуск. Ответ можно ввести и с клавиатуры." : "Выберите слово или введите его с клавиатуры.";
+    }
     if (view.material && !view.gap && !/текст|чтен|аудиров/i.test(title+" "+row.topic) && !view.imageTitle && !view.materialTitle.includes("Отрывок")) view.materialTitle = "Материал задания";
     return view;
   }

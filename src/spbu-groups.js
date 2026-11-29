@@ -77,8 +77,9 @@
   }
   function rowBody(t,run) {
     if (excluded(t)) {
+      if(run.mode==="exam" && !run.finished)return '<p class="answer-origin">Расхождение в бланке · без оценки</p>';
       return '<p class="answer-origin">Расхождение в бланке · без оценки</p><details class="source-transcript"><summary>Почему пункт исключён</summary>'+
-        (t.sourceOptions?.length?'<ul>'+t.sourceOptions.map(o=>'<li>'+h(o)+'</li>').join("")+'</ul>':"")+'<p>'+h(t.explanation || t.note)+'</p></details>';
+        (t.sourceOptions?.length?'<ul>'+t.sourceOptions.map(o=>'<li>'+h(o)+'</li>').join("")+'</ul>':"")+'<p>'+h(t.explanation || t.note)+'</p>'+C.solutionNote(t,0,"")+'</details>';
     }
     const value = run.answers[t.id]?.[0] || "";
     const show = run.finished || (run.mode==="practice" && !!run.marks[t.id]);
@@ -101,7 +102,7 @@
       feedback='<p class="quick-verdict '+(correct?"positive":value?"negative":"neutral")+'" role="status"><strong>'+(correct?"Верно":value?"Неверно":"Без ответа")+'</strong>'+
         (correct?"":'<span>Верный ответ — '+h(solution)+'</span>')+'</p>';
     }
-    return controls+feedback+(t.origin==="trainer"?'<p class="answer-origin">Ответ составлен для тренажёра</p>':"");
+    return controls+feedback+(show?C.solutionNote(t,0,value):"")+(t.origin==="trainer"?'<p class="answer-origin">Ответ составлен для тренажёра</p>':"");
   }
   const rangeLabel = items => items.length===1 ? String(items[0].q.number) : items[0].q.number+"–"+items.at(-1).q.number;
   const completedCount = (run,ids) => ids.filter(id=>!excluded(getTask(id)) && answered(run,id)).length;

@@ -313,3 +313,7 @@ footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:w
   body:has(.round-launch){padding-bottom:calc(70px + env(safe-area-inset-bottom))}
   html:has(.round-launch){scroll-padding-bottom:80px}
 }
+
+.solution-note { margin-block: .65rem 1rem; padding-inline-start: .85rem; border-inline-start: 2px solid var(--line); }
+.solution-note p { margin: .35rem 0; line-height: 1.55; overflow-wrap: anywhere; }
+.solution-sample b { display: block; font-size: .9em; }

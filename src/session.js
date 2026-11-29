@@ -197,7 +197,15 @@
   function selfFeedback(t,run,showTranscript=true) {
     const status=run.marks[t.id]?.status;
     const title=status==="correct"?"Самооценка · справился":status==="wrong"?"Самооценка · повторить":"Самопроверка";
-    return `<section class="feedback writing-check"><h2>${title}</h2>${t.criteria?`<div class="criteria preserve">${h(t.criteria)}</div>`:""}${t.answer?`<p class="preserve">${h(t.answer)}</p>`:""}${studyNotes(t,showTranscript)}
+    const entries=t.layout?.parts?.length ? R.partIndices(t,run) : [0];
+    const notes=new Map();
+    for(const i of entries){
+      const response=run.answers[t.id];
+      const html=C.solutionNote(t,i,Array.isArray(response)?partValue(response,i):response || "");
+      if(html && !notes.has(html))notes.set(html,labelFor(t,i));
+    }
+    const selfNotes=[...notes].map(([html,label])=>(notes.size>1?'<h3 class="part-label">Пункт '+h(label)+'</h3>':"")+html).join("");
+    return `<section class="feedback writing-check"><h2>${title}</h2>${t.criteria?`<div class="criteria preserve">${h(t.criteria)}</div>`:""}${t.answer?`<p class="preserve">${h(t.answer)}</p>`:""}${selfNotes}${studyNotes(t,showTranscript)}
       ${R.hasAnswer(run.answers[t.id])?`<div class="self-assess">${button("self","Справился",status==="correct"?"primary":"outline","correct")}${button("self","Нужно повторить",status==="wrong"?"primary":"outline","wrong")}</div>`:""}</section>`;
   }
   function sequence(run,t,indices,step) {
@@ -235,7 +243,8 @@
       const frozen=locked || (paged && partChecked);
       const active=j===i && t.id===run.ids[run.at];
       const examGroup=grouped ? ` tabindex="-1" role="group" aria-label="Пункт ${h(labelFor(t,j))}"${exam && !review?' data-exam-part':""}${active?' aria-current="step"':""}` : exam && !review ? ` data-exam-part tabindex="-1" role="group" aria-label="Пункт ${h(labelFor(t,j))}"${j===i?' aria-current="step"':""}` : "";
-      let prompt=part.insertion?"":t.display?C.spbuStem(t, stem):stem(part.stem), response;
+      const hasBank=part.textInput && (t.display?.wordBank?.length || t.display?.words?.length || t.display?.sequence?.length);
+      let prompt=hasBank?C.wordEditor.render(t,value,frozen):part.insertion?"":t.display?C.spbuStem(t, stem):stem(part.stem), response;
       if (format==="tone" || format==="order") {
         prompt="";
         response=F.render(format,part,formatState(step,j,part,value),frozen,value,expected(t,j));
@@ -251,7 +260,7 @@
         if(format==="radical") prompt='<p class="radical-name">Найдите графему <b>«'+h(part.stem.trim().replace(/[.。]+$/u,""))+'»</b>.</p>';
         response=isWriting?writing(t,j,value,locked):controls(t,j,value,frozen,reveal,!review && (grouped?active:(paged || j===i)),format,paged && !frozen && !checkTogether);
       }
-      if(ungraded)response=grouped && !locked?'<p class="resource-note">Пункт исключён из оценки.</p>':"";
+      if(ungraded)response=(grouped || exam) && !locked?'<p class="resource-note">'+(grouped?"Пункт исключён из оценки.":"Пункт без оценки.")+'</p>':"";
       const keyNote=part.keyNote && reveal ? '<p class="resource-note">'+h(part.keyNote)+'</p>' : "";
       const original=(format==="tone" || format==="order") && !review ? `<details class="format-original"><summary>Как в бланке</summary><p>${h(m.instruction)}</p><div class="preserve">${h(part.stem)}</div><ol>${part.options.map(o=>"<li>"+h(o)+"</li>").join("")}</ol></details>` : "";
       let actions="";
@@ -260,7 +269,7 @@
         if(!partChecked)actions+=button("skip-part",ungraded?"Отметить как просмотренный":"Пропустить пункт","plain");
         if(partChecked && format && !ungraded && value && !expected(t,j).includes(value))actions+=button("retry-part","Попробовать снова","plain");
       }
-      return `<section class="answer-block" data-item="${j}"${examGroup}>${(paged && !grouped) || t.origin?"":`<h3 class="part-label">Пункт ${h(labelFor(t,j))}</h3>`}${prompt}${response}${reveal || (ungraded && !grouped)?verdict(t,j,value,format):""}${keyNote}${original}${actions?'<div class="elo-part-actions">'+actions+'</div>':""}</section>`;
+      return `<section class="answer-block" data-item="${j}"${examGroup}>${(paged && !grouped) || t.origin?"":`<h3 class="part-label">Пункт ${h(labelFor(t,j))}</h3>`}${prompt}${response}${reveal || (ungraded && !grouped && !exam)?verdict(t,j,value,format):""}${reveal && !conflict(t,j)?C.solutionNote(t,j,value):""}${keyNote}${original}${actions?'<div class="elo-part-actions">'+actions+'</div>':""}</section>`;
     }).join("");
     let body = blocks;
     if(!parts.length) {
@@ -310,7 +319,8 @@
         const last = run.at === run.ids.length-1;
         const next = review ? (last ? '<a href="'+runHref(run.id)+'" class="primary">К результатам</a>' : button("review-next","Дальше","primary"))
           : button(last?"end-last":"next",last?"К результатам":"Дальше","primary");
-        const reason = t.origin === "disputed" ? '<p class="answer-origin"><strong>Расхождение в бланке · без оценки</strong></p><details class="reading-source"><summary>Почему пункт исключён</summary><p>'+h(t.explanation)+'</p></details>' : "";
+        const showReason = review || run.finished || run.mode==="practice";
+        const reason = t.origin === "disputed" && showReason ? '<p class="answer-origin"><strong>Расхождение в бланке · без оценки</strong></p><details class="reading-source"><summary>Почему пункт исключён</summary><p>'+h(t.explanation)+'</p>'+C.solutionNote(t,0,"")+'</details>' : "";
         const options = t.sourceOptions?.length ? '<ol class="source-list">'+t.sourceOptions.map(value=>"<li>"+h(value)+"</li>").join("")+"</ol>" : "";
         content='<p class="preserve">'+h(t.prompt)+'</p>'+options+reason+'<div class="lesson-turn"><div>'+(run.at>0?button(review?"review-prev":"prev","Назад","plain"):"")+'</div>'+next+'</div>';
       } else content=interactive(run,review);
@@ -653,6 +663,7 @@
     if(slot===undefined)return;
     const run=runNow();if(!run||run.finished)return;
     const {t}=question(run,run.at);if(run.marks[t.id])return;
+    if(el.matches("[data-text-answer]")) C.wordEditor?.sync(el);
     if(el.matches("textarea"))C.writingVolume?.update(el,t);
     if(slot==="text")run.answers[t.id]=el.value;
     else{

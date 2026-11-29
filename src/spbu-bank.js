@@ -25,6 +25,7 @@
     }
     const layout = {instruction:view.heading, material:view.material, materialTitle:view.materialTitle, stem:self ? view.stem : "",
       parts:self || readOnly ? [] : [part], useOriginal:!!row.image};
+    if(row.reviewedKey)layout.reviewedKeys=true;
     return {
       id:row.id, number:row.number, topic:row.topic, category:row.topic, skill:row.kind || row.title, prompt:row.prompt,
       origin:row.origin, display:view, pieces:row.pieces, sourceOptions:readOnly ? options : null, mode:self || readOnly ? "self" : "auto",

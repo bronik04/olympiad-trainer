@@ -71,7 +71,6 @@
       ${t.display.quote ? '<div class="spbu-quotation"><span>'+h(t.display.quoteLabel)+'</span><p lang="zh-Hans">'+h(t.display.quote)+'</p></div>' : ""}
       ${t.display.requirement ? '<p class="spbu-required">'+h(t.display.requirement)+'</p>' : ""}
       ${source ? '<div class="lesson-material">'+source+'</div>' : ""}${pieces}${item}
-      ${t.display.wordBank ? '<div class="spbu-bank"><span>Слова для выбора</span><ul>'+t.display.wordBank.map(s=>'<li>'+h(s)+'</li>').join("")+'</ul></div>' : ""}
       ${selfHint}<div class="interactive">${interactive}</div></article>${finish ? '<div class="lesson-foot">'+finish+'</div>' : ""}</div></div></section>`;
   };
 })();

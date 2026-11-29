@@ -89,7 +89,7 @@
       '<header><p>'+h(range+" · "+stage+" "+R.year(p.year)+" · "+C.gradeName(p.grade)+" · "+p.variant)+'</p><h1 id="exercise-title">Вставьте идиомы в текст</h1>'+
       '<p class="idiom-hint">'+h(hint)+'</p></header><div class="idiom-work"><div class="idiom-passage preserve" lang="zh-Hans">'+passage(run,groupIds)+'</div>'+
       '<section class="idiom-bank" aria-labelledby="idiom-bank-title"><div class="idiom-bank-head"><h2 id="idiom-bank-title">Идиомы</h2><span data-idiom-active>Для пропуска '+t.display.gap+'</span></div>'+
-      '<div class="idiom-options">'+bank(run,t)+'</div><p class="idiom-feedback" role="status">'+feedback(run,t)+'</p></section></div>'+
+      '<div class="idiom-options">'+bank(run,t)+'</div><p class="idiom-feedback" role="status">'+feedback(run,t)+'</p><div data-idiom-note>'+ (locked(run,t)?C.solutionNote(t,0,value(run,t)):"")+'</div></section></div>'+
       '<div class="idiom-actions">'+check+'<span class="source-count">Заполнено <b>'+members.filter(id=>answered(run,task(id))).length+'</b> из '+members.length+'</span></div>'+
       '<div class="lesson-turn"><div>'+prev+'</div><div>'+next+'</div></div></article><div class="idiom-foot">'+(orig||'<a href="#/sources">Источники СПбГУ</a>')+finish+'</div></div>';
   }
@@ -107,6 +107,7 @@
     body.querySelector("[data-idiom-active]").textContent="Для пропуска "+t.display.gap;
     body.querySelector(".idiom-options").innerHTML=bank(run,t);
     body.querySelector(".idiom-feedback").innerHTML=feedback(run,t);
+    body.querySelector("[data-idiom-note]").innerHTML=locked(run,t)?C.solutionNote(t,0,value(run,t)):"";
     const ids=entries.map(el=>run.ids[gapIndex(el)]);
     body.querySelector(".source-count b").textContent=ids.filter(id=>answered(run,task(id))).length;
     const check=body.querySelector('[data-do="idiom-check"]');
