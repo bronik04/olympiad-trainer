@@ -29,8 +29,14 @@
     return [...result];
   }
   function upgrade(run) {
-    if (!run || run.finished || run.mode !== "practice") return;
-    const current = run.ids[run.at], ids = expand(run.ids);
+    if (!run || run.finished || run.assignment || run.mode !== "practice") return;
+    const current=run.ids[run.at];
+    let ids;
+    if(run.partScope) {
+      // Earlier versions expanded scoped mistakes on start. Keep any work already done.
+      const groups=new Set(Object.keys(run.partScope).map(id=>byId.get(id)).filter(Boolean));
+      ids=run.ids.filter(id=>!groups.has(byId.get(id)) || run.partScope[id] || run.marks[id] || R.hasAnswer(run.answers[id]));
+    } else ids=expand(run.ids);
     if (ids.length !== run.ids.length || ids.some((id,i)=>id!==run.ids[i])) {
       run.ids = ids;
       run.at = Math.max(0,ids.indexOf(current));
@@ -270,5 +276,5 @@
     if (next) focusIndex(run,indexOf(next));
     else main.querySelector(".source-sheet .lesson-turn .primary")?.click();
   });
-  C.spbuGroups={has:id=>byId.has(id),expand,sample:(groups,size)=>C.sampleSources(groups,size,expand),page,focusIndex,restoreFocus};
+  C.spbuGroups={source:id=>byId.get(id),has:id=>byId.has(id),expand,sample:(groups,size)=>C.sampleSources(groups,size,expand),page,focusIndex,restoreFocus};
 })();

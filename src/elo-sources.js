@@ -31,7 +31,7 @@
     return [...selected];
   }
   for(const run of C.runs.values()){
-    if(run.mode!=="practice" || run.finished || run.partScope)continue;
+    if(run.mode!=="practice" || run.finished || run.partScope || run.assignment)continue;
     const ids=expand(run.ids), current=run.ids[run.at];
     if(ids.length===run.ids.length && ids.every((id,i)=>id===run.ids[i]))continue;
     run.ids=ids;run.at=Math.max(0,ids.indexOf(current));C.save(run);
@@ -238,5 +238,5 @@
     }
     if(action){event.preventDefault();if(!event.repeat)action.click();}
   });
-  C.eloSources={has:id=>byId.has(id),checksTogether,warnBeforeChecking,expand,page,focusIndex,refresh,restoreFocus};
+  C.eloSources={source:id=>byId.get(id),has:id=>byId.has(id),checksTogether,warnBeforeChecking,expand,page,focusIndex,refresh,restoreFocus};
 })();

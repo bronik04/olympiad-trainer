@@ -202,6 +202,68 @@ function choiceText(task, label, value) {
   return options(common[0])[Number(value)-1] || "";
 }
 
+  // A response is one answerable field. Official task marks remain available in the review.
+  function responses(task, run) {
+    const id=task.id, value=run.answers[id], mark=run.marks[id]?.status;
+    const indexed=partIndices(task,run);
+    const scalar=!indexed.length || (task.mode==="self" && typeof value==="string" && value.length>0);
+    const outcomes=task.mode==="auto" && task.parts?.length ? partOutcomes(task,run) : null;
+    return (scalar?[null]:indexed).map(i=>{
+      const answered=hasAnswer(i===null?value:value?.[i]);
+      let status;
+      if(task.origin==="disputed" || outcomes?.[i]==="disputed") status="disputed";
+      else if(!answered && (task.origin==="unavailable" || task.missingAudio && !task.audioAlternative)) status="unavailable";
+      else if(!answered) status="skipped";
+      else status=outcomes?.[i] || mark || (task.mode==="auto" ? (evaluate(task,value).correct?"correct":"wrong") : "self");
+      return {i,status};
+    });
+  }
+  function responseSummary(run,bank) {
+    const sum={total:0,answered:0,correct:0,wrong:0,skipped:0,self:0,unavailable:0,disputed:0};
+    for(const id of run.ids) for(const {status} of responses(bank.get(id).t,run)) {
+      sum[status]++;
+      if(status==="disputed" || status==="unavailable")continue;
+      sum.total++;
+      if(status!=="skipped")sum.answered++;
+    }
+    return sum;
+  }
+  function responsePlan(run,bank,status) {
+    const ids=[],partScope={};
+    for(const id of run.ids) {
+      const matches=responses(bank.get(id).t,run).filter(r=>r.status===status);
+      if(!matches.length)continue;
+      ids.push(id);
+      if(matches[0].i!==null)partScope[id]=matches.map(r=>r.i);
+    }
+    return {ids,partScope};
+  }
+  // Skipping a later drill does not erase an answer already checked in another attempt.
+  function responseHistory(runs,bank) {
+    const latest=new Map();
+    for(const run of runs) for(const [id,mark] of Object.entries(run.marks)) {
+      const task=bank.get(id)?.t;
+      if(!task)continue;
+      const time=mark.time ?? run.updated ?? 0;
+      for(const {i,status} of responses(task,run)) {
+        if(!["correct","wrong","skipped"].includes(status))continue;
+        const key=id+"/"+i, prev=latest.get(key);
+        if(!prev || (status!=="skipped" && (prev.status==="skipped" || time>=prev.time)))latest.set(key,{id,i,time,status});
+      }
+    }
+    const groups={wrong:new Map(),skipped:new Map()};
+    const counts={correct:0,wrong:0,skipped:0};
+    for(const {id,i,status} of latest.values()){
+      counts[status]++;
+      if(status==="correct")continue;
+      const group=groups[status];
+      if(!group.has(id))group.set(id,[]);
+      if(i!==null)group.get(id).push(i);
+    }
+    const plan=group=>({ids:[...group.keys()],partScope:Object.fromEntries([...group].filter(([,indices])=>indices.length))});
+    return {...counts,mistakes:plan(groups.wrong),blanks:plan(groups.skipped)};
+  }
+
   function summary(run) {
     const result = {correct:0, wrong:0, skipped:0, self:0, unavailable:0};
     for (const id of run.ids) {
@@ -220,7 +282,7 @@ function choiceText(task, label, value) {
     }
     return marks;
   }
-  const api = {partCorrect, plural, numeral, year, matches, normalized, evaluate, hasAnswer, filled, sample, mixedSample, category, choiceText, summary, latestMarks, partIndices, partOutcomes, autoStatus, learningProgress};
+  const api = {responses, responseSummary, responsePlan, responseHistory, partCorrect, plural, numeral, year, matches, normalized, evaluate, hasAnswer, filled, sample, mixedSample, category, choiceText, summary, latestMarks, partIndices, partOutcomes, autoStatus, learningProgress};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else scope.EloRules = api;
 })(globalThis);

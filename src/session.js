@@ -335,22 +335,43 @@
       <div class="interactive">${interactive(run,review)}</div></article>
       <div class="lesson-foot"><span>${h(stamp(p))} · № ${h(t.number)}</span>${review?"":button("finish",run.mode==="exam"?"Сдать вариант":"Завершить раунд","plain")}</div></div>`;
   }
+  function firstEditableBlank(run){
+    for(const id of run.ids){
+      if(run.marks[id])continue;
+      const blank=R.responses(byTask.get(id).t,run).find(({i,status})=>status==="skipped" && !run.steps?.[id]?.checked?.[i]);
+      if(blank)return {id,i:blank.i};
+    }
+  }
+  handlers["return-to-blanks"]=()=>{
+    const run=runNow(), blank=firstEditableBlank(run);
+    if(!blank)return;
+    run.at=run.ids.indexOf(blank.id);
+    if(blank.i!==null)stepFor(run,byTask.get(blank.id).t).at=blank.i;
+    window.addEventListener("hashchange",()=>{
+      const row=main.querySelector('[data-item="'+blank.i+'"]');
+      if(row){row.tabIndex=-1;row.focus({preventScroll:true});row.scrollIntoView({block:"nearest"});}
+    },{once:true});
+    save(run);location.hash=runHref(run.id);
+  };
   function confirmView(run){
-    const scoredIds=run.ids.filter(id=>byTask.get(id).t.origin!=="disputed");
-    const blankIds=scoredIds.filter(id=>!R.hasAnswer(run.answers[id]));
-    const unavailable=blankIds.filter(id=>{const {t}=byTask.get(id);return t.missingAudio && !t.audioAlternative;}).length;
-    const blanks=blankIds.length-unavailable;
-    return `<section class="finish-box"><h1>${run.mode==="exam"?"Сдать вариант?":"Завершить раунд?"}</h1><p>Заполнено ${scoredIds.length-blankIds.length} из ${scoredIds.length}. ${blanks?`Останется без ответа ${taskCount(blanks)}.`:(unavailable?"":"Все задания заполнены.")} ${unavailable?`Для ${unavailable} заданий в архиве нет записи. Они будут отмечены отдельно.`:""} После завершения откроется разбор.</p><div>${button("submit","Завершить и проверить","primary")}<a class="outline" href="${runHref(run.id)}">Вернуться к заданиям</a></div></section>`;
+    const sum=R.responseSummary(run,byTask);
+    const missing=firstEditableBlank(run);
+    return `<section class="finish-box"><h1>${run.mode==="exam"?"Сдать вариант?":"Завершить раунд?"}</h1><p>Отвечено на ${sum.answered} из ${sum.total} пунктов. ${sum.skipped?"Без ответа — "+sum.skipped+".":"Все доступные пункты заполнены."} ${sum.unavailable?"Без записи — "+sum.unavailable+".":""} После завершения откроется разбор.</p><div>${button("submit","Завершить и проверить","primary")}${missing?button("return-to-blanks","Вернуться к пропускам","outline"):'<a class="outline" href="'+runHref(run.id)+'">Вернуться к заданиям</a>'}</div></section>`;
   }
   function results(run){
-    const sum=R.summary(run), mistakes=R.learningProgress([run],byTask);
-    return `<section class="page-title"><h1>Результаты</h1><p>${h(run.title)} · ${taskCount(run.ids.length)}</p></section>
-      <div class="progress-strip">${[["correct","Верно"],["wrong","На повторение"],["self","Ждут самопроверки"],["skipped","Без ответа"],...(sum.unavailable?[["unavailable","Нет записи"]]:[]),...(sum.disputed?[["disputed","Без оценки"]]:[])].map(([k,label])=>`<div><strong>${sum[k]}</strong><span>${label}</span></div>`).join("")}</div>
+    const sum=R.responseSummary(run,byTask);
+    const autoTasks=run.mode==="exam" && C.school==="elo"?run.ids.filter(id=>byTask.get(id).t.mode==="auto" && run.marks[id]?.status!=="unavailable"):[];
+    const whole=autoTasks.length?"<p>Целиком верно выполнено "+autoTasks.filter(id=>run.marks[id]?.status==="correct").length+" из "+autoTasks.length+" заданий с проверкой по ключу.</p>":"";
+    return `<section class="page-title"><h1>Результаты</h1><p>${h(run.title)} · ${taskCount(run.ids.length)}</p>${whole}</section>
+      <div class="progress-strip">${[["correct","Верно"],["wrong","Ошибки"],["self","Ждут самопроверки"],["skipped","Без ответа"],...(sum.unavailable?[["unavailable","Нет записи"]]:[]),...(sum.disputed?[["disputed","Без оценки"]]:[])].map(([k,label])=>`<div><strong>${sum[k]}</strong><span>${label}</span></div>`).join("")}</div>
       ${sum.self?`<div class="repeat"><div><h2>Самопроверка</h2><p>Сверьте свою работу с материалами задания и отметьте результат.</p></div>${button("pending","Открыть работу","primary")}</div>`:""}
-      <div class="section-head"><h2>Разбор по заданиям</h2>${mistakes.ids.length?button("repeat-run","Повторить ошибки","outline"):""}</div><div class="review-list">${run.ids.map((id,i)=>{
+      <div class="result-actions">${button("repeat-run","Повторить ошибки",sum.wrong?"primary":"outline","",sum.wrong?"":"disabled")}${sum.skipped?button("repeat-skips","Потренировать пропущенные","outline"):""}${button("again","Решить заново","outline")}</div>
+      <div class="section-head"><h2>Разбор по заданиям</h2></div><div class="review-list">${run.ids.map((id,i)=>{
         const {t}=byTask.get(id),m=run.marks[id]?.status||"skipped";
-        return `<a href="${runHref(run.id)}/review/${i}"><strong>${h(run.mode==="exam"?t.number:i+1)}</strong><span>${h(t.skill||t.topic)}</span><small class="status ${m}">${decision[m]}</small></a>`;
-      }).join("")}</div><div class="result-actions">${C.compareLink(run)}${button("again","Пройти ещё раз","outline")}<a href="#/progress">Все мои попытки</a></div>`;
+        const outcomes=R.responses(t,run), partial=outcomes.length>1 && outcomes.some(r=>r.status==="skipped") && outcomes.some(r=>r.status==="correct" || r.status==="wrong");
+        const label=partial?"Верно "+outcomes.filter(r=>r.status==="correct").length+" · ошибок "+outcomes.filter(r=>r.status==="wrong").length+" · пропущено "+outcomes.filter(r=>r.status==="skipped").length:decision[m];
+        return `<a href="${runHref(run.id)}/review/${i}"><strong>${h(run.mode==="exam"?t.number:i+1)}</strong><span>${h(t.skill||t.topic)}</span><small class="status ${partial?"partial":m}">${label}</small></a>`;
+      }).join("")}</div><div class="result-actions">${C.compareLink(run)}${C.shareControls()}<a href="#/progress">Все мои попытки</a></div>`;
   }
   pages.run=(id,sub,i)=>{
     const run=runs.get(id);
@@ -363,7 +384,7 @@
       return results(run);
     }
     if(sub==="finish")return confirmView(run);
-    return questionView(run);
+    return questionView(run)+C.shareControls();
   };
   function jump(index){
     const run=runNow();if(!run||run.finished)return;
@@ -614,12 +635,16 @@
   };
   handlers.pending=()=>{const run=runNow();review(run.ids.findIndex(id=>run.marks[id]?.status==="self"));};
   handlers["repeat-run"]=()=>{
-    const plan=R.learningProgress([runNow()],byTask);
+    const plan=R.responsePlan(runNow(),byTask,"wrong");
     start("practice","Работа над ошибками",plan.ids,null,plan.partScope);
+  };
+  handlers["repeat-skips"]=()=>{
+    const plan=R.responsePlan(runNow(),byTask,"skipped");
+    start("practice","Пропущенные пункты",plan.ids,null,plan.partScope);
   };
   handlers.again=()=>{
     const run=runNow();
-    start(run.mode,run.title,run.ids,run.paperId,run.partScope);
+    start(run.mode,run.title,run.ids,run.paperId,run.partScope,run.assignment);
   };
   Object.assign(C,{labelFor,describe});
   C.sessionParts={interactive,material,currentQuotes,stepFor,partsFor};

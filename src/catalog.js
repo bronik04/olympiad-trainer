@@ -81,17 +81,16 @@
     const size=Math.max(Number(f.size),groups.length);
     const sizes=[...new Set([5,10,20,size,groups.length])].filter(k=>k>=Math.max(5,groups.length)).sort((a,b)=>a-b);
     const unavailable=groups.some(group=>!group.items.length);
-    const selected=roundSelection(f.topics,groups);
+    const selected=roundSelection(f.topics,groups), round=prepare(groups);
     const categories=ordered([...byTopic.keys(),...f.topics.keys()]);
-    return `<section class="page-title"><h1>Практика по темам</h1><p>Отметьте одну или несколько тем. Кнопка «Виды» позволяет выбрать задания внутри каждой темы.</p></section><div class="practice-layout"><section class="topic-panel"><h2>Темы раунда</h2><details class="practice-refine" ${f.showFilters?"open":""}><summary>${h([f.grade?f.grade+" класс":"Все классы",f.stage,f.year?R.year(f.year):""].filter(Boolean).join(" · "))} · Фильтры</summary><div class="filters">${listForm(f)}</div>
+    return `<section class="page-title"><h1>Практика по темам</h1><p>Отметьте одну или несколько тем. Кнопка «Виды» позволяет выбрать задания внутри каждой темы.</p></section>${resumeCard()}<div class="practice-layout"><section class="topic-panel"><h2>Темы раунда</h2><details class="practice-refine" ${f.showFilters?"open":""}><summary>${h([f.grade?f.grade+" класс":"Все классы",f.stage,f.year?R.year(f.year):""].filter(Boolean).join(" · "))} · Фильтры</summary><div class="filters">${listForm(f)}</div>
       ${incomplete ? field("Материалы для аудирования","incomplete",[["no","Только с записью или текстом"],["yes","Включая задания без записи"]],f.incomplete||"no",null):""}
       </details><div class="practice-topics"><button type="button" class="all-topics" data-do="category" data-value="" aria-pressed="${!f.topics.size}"><span>Все темы</span><small>${total}</small></button>
       ${categories.map(topic=>topicRow(topic,byTopic.get(topic)||[],f)).join("")}</div></section>
       <aside class="setup"><h2>Ваш раунд</h2><p aria-live="polite">${selected?"Доступно":"Все темы ·"} ${taskCount(count)}</p>
       ${selected?'<ul class="round-topics">'+selected+'</ul>':""}
       ${formats.length?field("Формат практики","format",formats,f.format,"Все форматы"):""}${field("Размер раунда","size",sizes.map(n=>[String(n),taskCount(n)]),String(size),null)}
-      ${(C.spbuGroups || C.eloSources) && groups.some(g=>g.items.some(({t})=>(C.spbuGroups || C.eloSources).has(t.id))) ? '<small>Текст или запись входят в раунд со всеми вопросами. Поэтому заданий может быть больше.</small>' : ""}
-      ${button("practice","Начать практику","primary","",count && !unavailable?"":"disabled")}${unavailable?'<small>Измените фильтры или снимите выбор с темы или вида без заданий.</small>':""}</aside></div>`;
+      <div class="round-launch"><strong data-round-volume>${round?h(volume(round.ids)):"Нет доступных заданий"}</strong>${button("practice","Начать практику","primary","",round?"":"disabled")}</div>${round?C.shareControls():""}${unavailable?'<small>Измените фильтры или снимите выбор с темы или вида без заданий.</small>':""}</aside></div>`;
   };
   C.main.addEventListener("toggle",e=>{
     if(e.target.matches(".practice-refine") && e.target.isConnected)filters.practice.showFilters=e.target.open;
@@ -155,30 +154,87 @@
   }
 
   C.sampleSources=sampleSources;
-  handlers.practice=()=>{
-    const f=filters.practice,{groups}=practicePool(),size=Number(f.size);
-    if(groups.some(group=>!group.items.length))return;
+  let prepared=null;
+  function prepare(groups) {
+    const f=filters.practice, size=Number(f.size);
+    const key=JSON.stringify([size,f.grade,f.stage,f.year,f.incomplete,f.format,[...f.topics].map(([topic,set])=>[topic,[...set]])]);
+    if(prepared?.key===key)return prepared;
+    if(groups.some(group=>!group.items.length))return prepared=null;
     const sources=C.spbuGroups || C.eloSources;
-    const batch=sources && groups.some(g=>g.items.some(({t})=>sources.expand([t.id]).length>1)) ? sampleSources(groups,size,sources.expand) : groups.length===1?R.sample(groups[0].items,size):R.mixedSample(groups.map(group=>group.items),size);
-    const title=[...f.topics].map(([topic,kinds])=>kinds.size?topic+" ("+[...kinds].join(", ")+")":topic).join(" · ");
-    start("practice",[title,C.practiceFormats.names[f.format]].filter(Boolean).join(" · ") || "Все темы",batch.map(({t})=>t.id));
+    const batch=sources && groups.some(g=>g.items.some(({t})=>sources.expand([t.id]).length>1))
+      ? sampleSources(groups,size,sources.expand)
+      : groups.length===1?R.sample(groups[0].items,size):R.mixedSample(groups.map(group=>group.items),size);
+    const selected=batch.map(({t})=>t.id), ids=sources?sources.expand(selected):selected;
+    const topics=[...f.topics].map(([topic,kinds])=>kinds.size?topic+" ("+[...kinds].join(", ")+")":topic).join(" · ");
+    const title=[topics,C.practiceFormats.names[f.format]].filter(Boolean).join(" · ") || "Все темы";
+    return prepared={key,ids,title,mode:"practice"};
+  }
+  function volume(ids) {
+    const sources=C.spbuGroups || C.eloSources, texts=new Set(), audio=new Set();
+    for(const id of ids) {
+      const group=sources?.source(id);
+      if(group?.kind==="audio")audio.add(group);
+      else if(["reading","gap","cloze","poem","transcript"].includes(group?.kind))texts.add(group);
+    }
+    const sum=R.responseSummary({ids,answers:{},marks:{}},byTask);
+    const counts=[];
+    if(texts.size)counts.push(R.numeral(texts.size,["текст","текста","текстов"]));
+    if(audio.size)counts.push(R.numeral(audio.size,["запись","записи","записей"]));
+    counts.push(R.numeral(sum.total,["пункт","пункта","пунктов"]));
+    return counts.join(" · ");
+  }
+  handlers.practice=()=>{
+    const round=prepare(practicePool().groups);
+    if(!round)return;
+    start("practice",round.title,round.ids,null,null,round.assignment);
+    prepared=null;
   };
+  C.preparedRound=()=>prepare(practicePool().groups);
+  function resumeCard(school=C.school) {
+    let run, detail="Открыть →", entry="";
+    if(school===C.school){
+      run=sortRuns().find(r=>!r.finished);
+      if(run){
+        const {answered,total}=R.responseSummary(run,byTask);
+        detail="Отвечено "+answered+" из "+total+" →";
+      }
+    } else {
+      entry=school==="spbu"?"spbu.html":"index.html";
+      try {
+        for(let i=0;i<localStorage.length;i++){
+          const key=localStorage.key(i);
+          if(!key?.startsWith(school+"-trainer:run:v1:"))continue;
+          let other;
+          try{other=JSON.parse(localStorage.getItem(key));}catch{continue;}
+          if(other?.id && other.ids?.length && !other.finished && (!run || other.updated>run.updated))run=other;
+        }
+      }catch{/* The other school's local history may be unavailable. */}
+    }
+    if(!run)return "";
+    return `<a class="resume-round" data-resume-run href="${entry+runHref(run.id)}"><span><strong>Продолжить ${run.mode==="exam"?"вариант":"тренировку"}</strong><small>${h(run.title)}</small></span><span>${detail}</span></a>`;
+  }
+  C.resumeCard=resumeCard;
   function runRow(run){
     
-    const attempted=run.ids.filter(id=>R.hasAnswer(run.answers[id])).length;
+    const counts=R.responseSummary(run,byTask);
     const done=run.finished;
-    return `<div class="run-row"><div><b>${h(run.title)}</b><small>${run.mode==="exam"?"Полный вариант":"Практика"} · ${new Date(run.updated).toLocaleDateString("ru-RU")} · ${done?taskCount(run.ids.length):"Заполнено "+attempted+" из "+run.ids.length}</small></div><a class="outline" href="${runHref(run.id)}">${done?"Разбор":"Продолжить"}</a></div>`;
+    return `<div class="run-row"><div><b>${h(run.title)}</b><small>${run.mode==="exam"?"Полный вариант":"Практика"} · ${new Date(run.updated).toLocaleDateString("ru-RU")} · ${done?taskCount(run.ids.length):"Отвечено на "+counts.answered+" из "+counts.total+" пунктов"}</small></div><a class="outline" href="${runHref(run.id)}">${done?"Разбор":"Продолжить"}</a></div>`;
   }
   pages.progress=()=>{
-    const sorted=sortRuns(), plan=R.learningProgress(sorted,byTask), mistakes=plan.ids;
+    const sorted=sortRuns(), counts=R.responseHistory(sorted,byTask), mistakes=counts.mistakes.ids;
     return `<section class="page-title"><h1>Мой прогресс</h1><p>Здесь хранятся ваши попытки и задания для повторения в этом браузере.</p></section>
-      <div class="progress-strip"><div><strong>${plan.checked}</strong><span>Проверено заданий</span></div><div><strong>${plan.correct}</strong><span>Верных ответов</span></div><div><strong>${mistakes.length}</strong><span>На повторение</span></div></div>
+      <div class="progress-strip"><div><strong>${counts.correct+counts.wrong}</strong><span>Проверено пунктов</span></div><div><strong>${counts.correct}</strong><span>Верных ответов</span></div><div><strong>${counts.wrong}</strong><span>Ошибки</span></div><div><strong>${counts.skipped}</strong><span>Пропущено</span></div></div>
       ${mistakes.length?`<section class="repeat"><div><h2>Работа над ошибками</h2><p>${taskCount(mistakes.length)} для повторения.</p></div>${button("mistakes","Повторить ошибки","primary")}</section>`:""}
+      ${counts.skipped?button("missed-history","Потренировать пропущенные","outline"):""}
       <section><div class="section-head"><h2>Мои попытки</h2>${C.compareLink()}</div>${sorted.length ? sorted.map(runRow).join("") : '<div class="empty">Здесь появится первый сохранённый вариант или тематический раунд. <a href="#/archive">Выбрать вариант</a></div>'}</section>`;
   };
   handlers.mistakes=()=>{
-    const plan=R.learningProgress(runs.values(),byTask);
+    const plan=R.responseHistory(runs.values(),byTask).mistakes;
     start("practice","Работа над ошибками",plan.ids,null,plan.partScope);
+  };
+  handlers["missed-history"]=()=>{
+    const plan=R.responseHistory(runs.values(),byTask).blanks;
+    start("practice","Пропущенные пункты",plan.ids,null,plan.partScope);
   };
   const videos=[
     ["2025/26 · Отборочный этап · 9 и 10–11 классы","https://disk.yandex.ru/i/ZDL09ZW69j4bkw"],

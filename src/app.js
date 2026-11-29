@@ -65,14 +65,17 @@
     runs.set(run.id,run);
     try {localStorage.setItem(key+run.id,JSON.stringify(run));}catch{notify("Браузер не смог сохранить попытку на диске. Завершите её в этой вкладке.");}
   }
-  function start(mode,title,ids,paperId=null,partScope=null) {
+  function start(mode,title,ids,paperId=null,partScope=null,assignment=null) {
     if (!ids.length) return;
-    if (mode === "practice" && C.spbuGroups) ids = C.spbuGroups.expand(ids);
-    if (mode === "practice" && C.eloSources && !partScope) ids = C.eloSources.expand(ids);
+    const sources=C.spbuGroups || C.eloSources;
+    if (mode==="practice" && sources && !partScope && !assignment) ids=sources.expand(ids);
     const run = {id:crypto.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2),mode,title,paperId,ids,at:0,answers:{},marks:{},finished:false,started:Date.now()};
-    if (partScope && Object.keys(partScope).length) run.partScope = partScope;
+    if (partScope) run.partScope=partScope;
+    if (assignment) run.assignment=assignment;
     save(run);
-    location.hash=runHref(run.id);
+    if(path()[0]==="assignment")location.replace(runHref(run.id));
+    else location.hash=runHref(run.id);
+    return run;
   }
   let previousHash;
   function render(reset=false){

@@ -31,6 +31,7 @@
     for (const input of app.main.querySelectorAll("[name=olympiad]")) input.checked = input.value === school;
     for (const button of app.main.querySelectorAll("[data-do=home-grade]")) button.setAttribute("aria-pressed", String(grade === button.dataset.value));
     for (const link of app.main.querySelectorAll("[data-destination]")) link.href = href(link.dataset.destination);
+    document.getElementById("home-resume").innerHTML=app.resumeCard(school);
     document.getElementById("home-group").textContent = schools[school].short + " · " + grade + " класс";
     document.getElementById("home-total").textContent = total();
   }
@@ -81,6 +82,7 @@
       <div class="choose-grade"><span>Мой класс</span><div class="home-grades" role="group" aria-label="Класс">
       ${grades.map(g => '<button type="button" data-do="home-grade" data-value="'+g+'" aria-pressed="'+(g===grade)+'">'+g+'<span> класс</span></button>').join("")}
       </div></div>
+      <div id="home-resume">${app.resumeCard(school)}</div>
       <section class="home-spread" aria-labelledby="home-group"><div class="home-band" aria-live="polite" aria-atomic="true"><strong id="home-group">${schools[school].short} · ${grade} класс</strong><span id="home-total">${total()}</span></div>
       <div class="home-leaves"><article><div class="home-leaf-title"><span lang="zh-Hans" aria-hidden="true">练</span><h2>Практика по темам</h2></div>
       <p>Соберите раунд из заданий по грамматике, лексике или иероглифике.</p><a class="primary" data-destination="practice" href="${href("practice")}">Выбрать темы <span aria-hidden="true">→</span></a></article>

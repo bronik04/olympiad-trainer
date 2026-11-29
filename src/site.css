@@ -293,3 +293,23 @@ footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:w
 .writing-mail summary { cursor: pointer; }
 .writing-mail p { margin: 6px 0; overflow-wrap: anywhere; }
 .mail-copy-text { display: block; white-space: pre-wrap; color: var(--ink); user-select: all; }
+
+.resume-round{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;margin:0 0 20px;background:var(--paper);border:1px solid var(--line);border-left:3px solid var(--red);border-radius:5px;text-decoration:none}
+.resume-round small,.assignment-share label{display:block}
+.resume-round small{color:var(--muted);font-weight:400}
+.resume-round>span:last-child{white-space:nowrap}
+.round-launch{display:grid;gap:8px;margin-top:16px}
+.round-launch strong{color:var(--ink);font-size:.96rem}
+.round-launch .primary{width:100%}
+.assignment-share{margin:12px 0;max-width:100%;overflow-wrap:anywhere}
+.assignment-share .plain{font-size:.9rem;text-align:left}
+.assignment-share input{display:block;width:100%;margin:6px 0;padding:8px;font:inherit}
+@media(max-width:625px){
+  .practice-layout .setup{grid-row:1}
+  .resume-round{font-size:.9rem;flex-wrap:wrap}
+  .round-launch{position:fixed;bottom:0;left:0;right:0;z-index:4;display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;padding:10px 15px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--paper)}
+  .round-launch strong{min-width:0;font-size:.9rem}
+  .round-launch .primary{width:auto;flex-shrink:0}
+  body:has(.round-launch){padding-bottom:calc(70px + env(safe-area-inset-bottom))}
+  html:has(.round-launch){scroll-padding-bottom:80px}
+}
