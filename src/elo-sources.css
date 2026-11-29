@@ -1,0 +1,35 @@
+.exercise.elo-layout {
+  max-width: none; padding: 0; border: 0; background: transparent;
+  grid-template-columns: minmax(0,1fr) 250px;
+}
+.elo-body { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); }
+.elo-body > header { padding: 0; margin: 0 0 20px; border: 0; }
+.elo-task { margin-top: 8px; }
+.elo-task > header { border: 0; padding: 0; }
+.elo-task header p { color: var(--ink); margin: 5px 0 6px; font-size: 1rem; }
+.elo-body .source-subtitle { margin-top: 24px; }
+.elo-task .answer-block { scroll-margin-block: 1rem; padding-block: 12px 4px; }
+.elo-body:has(.source-player) .answer-block { scroll-margin-top: 6.5rem; }
+.elo-task .answer-block+.answer-block { margin-top: 10px; }
+.elo-task .part-label { font: 600 .81rem/1.4 var(--font-text); margin-bottom: 4px; color: var(--muted); }
+.elo-task .part-stem { font-size: 1.11rem; line-height: 1.55; margin-bottom: 6px; }
+.elo-task .answer-block .choices { margin-block: 7px; }
+.elo-task .answer-option { overflow-wrap: anywhere; min-height: 44px; }
+.elo-task .written-response { margin: 8px 0; }
+.elo-task .quick-verdict { margin: 9px 0 0; }
+.elo-task .interactive > button { margin: 12px 0; }
+.elo-part-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; }
+.elo-part-actions .plain,.elo-part-actions .outline { padding: 6px 10px; font-size: .85rem; }
+.elo-side nav { display: block; max-height: 58vh; overflow: auto; padding: 3px; }
+.elo-map summary { font: 700 1.55rem/1.3 var(--font-display),serif; cursor: pointer; }
+.elo-nav-letters { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.elo-nav-letters .source-link { min-width: 44px; min-height: 44px; padding-inline: 7px; }
+.elo-transcript-label { font-size: 1.4rem; }
+@media(max-width:760px) {
+  .exercise.elo-layout { grid-template-columns: minmax(0,1fr); }
+  .elo-side { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: baseline; padding: 5px 0; }
+  .elo-map { grid-column: 1/-1; }
+  .elo-map nav { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(200px,100%),1fr)); gap: 0 14px; }
+  .elo-side .plain { margin: 0; }
+  .elo-body { padding: 18px 15px; }
+}

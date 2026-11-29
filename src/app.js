@@ -2,7 +2,12 @@
   "use strict";
   const main = document.getElementById("main");
   if (!window.ELO_BANK?.papers?.length) {
-    main.innerHTML = "<h1>Банк заданий не загрузился</h1><p>Откройте index.html из папки проекта вместе с папкой data.</p>";
+    const help = location.protocol === "file:"
+      ? "Проверьте, что папка data находится рядом с открытым HTML-файлом."
+      : "Проверьте подключение к интернету и попробуйте ещё раз.";
+    main.innerHTML = '<section class="page-title"><h1>Банк заданий не загрузился</h1><p>'+help+'</p><button type="button" class="primary">Повторить загрузку</button></section>';
+    main.querySelector("button").addEventListener("click",()=>location.reload());
+
     return;
   }
   const R = window.EloRules;
@@ -62,6 +67,8 @@
   }
   function start(mode,title,ids,paperId=null,partScope=null) {
     if (!ids.length) return;
+    if (mode === "practice" && C.spbuGroups) ids = C.spbuGroups.expand(ids);
+    if (mode === "practice" && C.eloSources && !partScope) ids = C.eloSources.expand(ids);
     const run = {id:crypto.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2),mode,title,paperId,ids,at:0,answers:{},marks:{},finished:false,started:Date.now()};
     if (partScope && Object.keys(partScope).length) run.partScope = partScope;
     save(run);
@@ -81,21 +88,30 @@
       if (a.dataset.route===nav) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
     }
     const focusExercise = reset || document.activeElement===document.body || !!document.activeElement?.closest(".exercise");
-    const previousAudio = school === "spbu" && main.querySelector("audio");
-    const playback = previousAudio && {src:previousAudio.src, run:previousAudio.dataset.run,
-      time:previousAudio.currentTime, playing:!previousAudio.paused && !previousAudio.ended};
-    main.innerHTML=pages[name](id,sub,index);
+    const html=pages[name](id,sub,index);
+    const playing=main.querySelector("audio[data-run]");
+    if(playing) {
+      const view=document.createElement("template");
+      view.innerHTML=html;
+      const nextPlayer=view.content.querySelector("audio[data-run]");
+      if(nextPlayer && nextPlayer.dataset.run===playing.dataset.run && nextPlayer.getAttribute("src")===playing.getAttribute("src")){
+        // Keep the media element (and its playhead, speed and volume) between questions.
+        const oldNodes=[...main.childNodes];
+        const slot=document.createComment("player");
+        nextPlayer.replaceWith(slot);
+        main.append(view.content);
+        const parent=slot.parentNode;
+        const resume=!playing.paused && !playing.ended;
+        if(parent.moveBefore)parent.moveBefore(playing,slot);
+        else parent.insertBefore(playing,slot);
+        // Chromium can leave the native controls blank after moving a playing element.
+        if(playing.controls){playing.controls=false;playing.controls=true;}
+        slot.remove();
+        oldNodes.forEach(node=>node.remove());
+        if(resume && playing.paused)playing.play().catch(()=>{});
+      } else main.replaceChildren(view.content);
+    } else main.innerHTML=html;
     C.updateMast(name);
-    const player = playback && main.querySelector("audio");
-    if (player && player.src === playback.src && player.dataset.run === playback.run && playback.time > 0) {
-      const resume = () => {
-        if (!player.isConnected) return;
-        player.currentTime = playback.time;
-        if (playback.playing) player.play().catch(() => {});
-      };
-      if (player.readyState >= 1) resume();
-      else player.addEventListener("loadedmetadata",resume,{once:true});
-    }
     if (name === "archive") {
       const selected = main.querySelector('.archive-year[aria-pressed="true"]');
       if (selected && selected.parentElement.scrollWidth > selected.parentElement.clientWidth) {
@@ -106,6 +122,10 @@
     if (focusExercise && exercise) exercise.focus({preventScroll:true});
     else if (reset) main.focus({preventScroll:true});
     if (reset) window.scrollTo(0,0);
+    if (name === "run") {
+      C.spbuGroups?.restoreFocus(runs.get(id));
+      C.eloSources?.restoreFocus(runs.get(id));
+    }
   }
   const C=window.EloApp={R,school,papers,files,byPaper,byTask,main,years,h,button,field,taskCount,paperCount,gradeName,localFile,linkFile,path,runHref,filters,handlers,pages,runs,save,start,render};
   loadRuns();

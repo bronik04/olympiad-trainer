@@ -78,23 +78,24 @@
   }
   function currentQuotes(t,run){
     const step=stepFor(run,t), i=step.at;
+    if(C.eloSources?.checksTogether(t,run) && !run.marks[t.id])return [];
     return step.checked[i] || run.marks[t.id] || conflict(t,i) ? model(t).parts[i]?.evidence?.quotes || [] : [];
   }
-  function material(t,run,review) {
+  function material(t,run,review,includeSource=true) {
     const m=model(t);
     const sections=[];
-    if(t.audio && localFile(t.audio))sections.push(`<section class="media-source"><h2>${t.origin && t.transcript?"Учебная озвучка":"Аудиозапись"}</h2>${t.origin && t.transcript?'<p class="resource-note">Синтез речи по официальной расшифровке СПбГУ.</p>':""}<audio controls data-run="${h(run.id)}" preload="metadata" src="${h(localFile(t.audio))}" aria-label="Аудиозапись задания"></audio></section>`);
-    if (t.origin && t.transcript) sections.push('<details class="reading-source"><summary>Расшифровка аудирования</summary><div lang="zh-Hans" class="reading-text preserve">'+h(t.transcript)+'</div></details>');
+    if(includeSource && t.audio && localFile(t.audio))sections.push(`<section class="media-source"><h2>${t.origin && t.transcript?"Учебная озвучка":"Аудиозапись"}</h2>${t.origin && t.transcript?'<p class="resource-note">Синтез речи по официальной расшифровке СПбГУ.</p>':""}<audio controls data-run="${h(run.id)}" preload="metadata" src="${h(localFile(t.audio))}" aria-label="Аудиозапись задания"></audio></section>`);
+    if (includeSource && t.origin && t.transcript) sections.push('<details class="reading-source"><summary>Расшифровка аудирования</summary><div lang="zh-Hans" class="reading-text preserve">'+h(t.transcript)+'</div></details>');
     const sharedList=m.material?.startsWith("Все пункты задания\n");
     const materialText=sharedList?m.material.slice("Все пункты задания\n".length):m.material;
     const guided=run.mode==="practice" && m.practiceFormat==="reading";
-    if(materialText)sections.push(`<details class="reading-source" open><summary>${h(m.materialTitle || (sharedList?"Все пункты задания":t.audioAlternative?"Текст аудиозаписи":/чтен|текст/i.test(t.topic+" "+m.instruction)?"Текст задания":"Материал задания"))}</summary><div class="reading-text preserve"${guided?' data-guided-passage lang="zh-Hans"':""}>${t.display?.gap?C.spbuGaps(materialText,t.display):guided && !review?V.passage(materialText,currentQuotes(t,run)):h(materialText)}</div></details>`);
+    if(includeSource && materialText)sections.push(`<details class="reading-source" open><summary>${h(m.materialTitle || (sharedList?"Все пункты задания":t.audioAlternative?"Текст аудиозаписи":/чтен|текст/i.test(t.topic+" "+m.instruction)?"Текст задания":"Материал задания"))}</summary><div class="reading-text preserve"${guided?' data-guided-passage lang="zh-Hans"':""}>${t.display?.gap?C.spbuGaps(materialText,t.display):guided && !review?V.passage(materialText,currentQuotes(t,run)):h(materialText)}</div></details>`);
     if((m.useOriginal && !(run.mode==="practice" && m.parts?.every(p=>p.pairContext))) || (t.mode==="self" && (t.images?.length || t.image))) {
       const scans=images(t.images||t.image,(t.display?.imageTitle || "Фрагмент бланка")+" · задание "+t.number);
       sections.push(`<details class="reading-source" open><summary>${h(t.display?.imageTitle || "Фрагмент задания")}</summary>${scans || `<div class="reading-text preserve">${h(t.prompt)}</div>`}</details>`);
     }
-    if(t.note)sections.push(`<p class="resource-note">${h(t.note)}</p>`);
-    else if(t.missingAudio)sections.push('<p class="resource-note">Аудиозапись отсутствует в этом комплекте.</p>');
+    if(t.note && (includeSource || !t.missingAudio))sections.push(`<p class="resource-note">${h(t.note)}</p>`);
+    else if(includeSource && t.missingAudio)sections.push('<p class="resource-note">Аудиозапись отсутствует в этом комплекте.</p>');
     return sections.join("");
   }
   function stem(text) {
@@ -179,21 +180,21 @@
     }
     return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${ok?"":`<span>Верный ответ — ${h(answer)}</span>`}${sentence}</p>`;
   }
-  function studyNotes(t) {
-    return `${t.explanation?`<div class="preserve">${h(t.explanation)}</div>`:""}${images(t.keyImages,"Фрагмент официального решения")}${t.transcript && !t.origin?`<details><summary>Текст аудиозаписи</summary><div class="preserve">${h(t.transcript)}</div></details>`:""}${reference(t)}`;
+  function studyNotes(t,showTranscript=true) {
+    return `${t.explanation?`<div class="preserve">${h(t.explanation)}</div>`:""}${images(t.keyImages,"Фрагмент официального решения")}${showTranscript && t.transcript && !t.origin?`<details><summary>Текст аудиозаписи</summary><div class="preserve">${h(t.transcript)}</div></details>`:""}${reference(t)}`;
   }
-  function detailed(t,run) {
+  function detailed(t,run,showTranscript=true) {
     const rows=R.partIndices(t,run).map(i=>{
       const part=model(t).parts[i], chosen=partValue(run.answers[t.id],i), keys=expected(t,i), ok=R.partCorrect(t,i,chosen);
       if(conflict(t,i))return `<li><b>${h(labelFor(t,i))}</b><span>Расхождение в ключе</span><span>${h(part.conflictNote || "Пункт исключён из оценки.")}</span></li>`;
       return `<li><b>${h(labelFor(t,i))}</b><span>${chosen?h(describe(part,[String(chosen)])):"Пропущено"}</span><strong class="${ok?"positive":chosen?"negative":"neutral"}">${ok?"Верно":"По ключу — "+h(describe(part,keys))}</strong></li>`;
     }).join("");
-    return `<details class="explanation"><summary>Разбор задания</summary><ol class="answer-review">${rows}</ol>${studyNotes(t)}</details>`;
+    return `<details class="explanation"><summary>Разбор задания</summary><ol class="answer-review">${rows}</ol>${studyNotes(t,showTranscript)}</details>`;
   }
-  function selfFeedback(t,run) {
+  function selfFeedback(t,run,showTranscript=true) {
     const status=run.marks[t.id]?.status;
     const title=status==="correct"?"Самооценка · справился":status==="wrong"?"Самооценка · повторить":"Самопроверка";
-    return `<section class="feedback writing-check"><h2>${title}</h2>${t.criteria?`<div class="criteria preserve">${h(t.criteria)}</div>`:""}${t.answer?`<p class="preserve">${h(t.answer)}</p>`:""}${studyNotes(t)}
+    return `<section class="feedback writing-check"><h2>${title}</h2>${t.criteria?`<div class="criteria preserve">${h(t.criteria)}</div>`:""}${t.answer?`<p class="preserve">${h(t.answer)}</p>`:""}${studyNotes(t,showTranscript)}
       ${R.hasAnswer(run.answers[t.id])?`<div class="self-assess">${button("self","Справился",status==="correct"?"primary":"outline","correct")}${button("self","Нужно повторить",status==="wrong"?"primary":"outline","wrong")}</div>`:""}</section>`;
   }
   function sequence(run,t,indices,step) {
@@ -211,23 +212,26 @@
     }).join("");
     return `<div class="step-line"><span>Пункт ${h(labelFor(t,step.at))} <small>· ${indices.indexOf(step.at)+1} из ${indices.length}</small></span><ol aria-label="Ход задания">${segments}</ol></div>`;
   }
-  function interactive(run,review) {
-    const {t}=question(run,run.at),m=model(t),parts=partsFor(t,run), mark=run.marks[t.id];
+  function interactive(run,review,t=question(run,run.at).t,grouped=false) {
+    const m=model(t),parts=partsFor(t,run), mark=run.marks[t.id];
     const val=run.answers[t.id] || "", exam=run.mode==="exam", locked=review || !!mark;
     const paged=!exam && !review && parts.length>0;
+    const checkTogether=grouped && C.eloSources?.checksTogether(t,run);
     const step=stepFor(run,t);
     const indices=parts.length ? R.partIndices(t,run) : [];
     if (!indices.includes(step.at)) step.at=indices[0] ?? 0;
-    const i=step.at, lastPart=i===indices.at(-1), lastTask=run.at===run.ids.length-1;
+    const i=step.at, lastPart=i===indices.at(-1), lastTask=adjacent(run,1)<0;
     const isWriting=t.mode==="self", checked=locked || !!step.checked[i];
-    const list=paged?[i]:indices;
+    const list=paged && !grouped?[i]:indices;
     const format=!exam && m.practiceFormat;
     const blocks=list.map(j=>{
       const part=parts[j], value=partValue(val,j);
-      const reveal=!isWriting && (review || (paged && checked));
+      const partChecked=locked || (!checkTogether && !!step.checked[j]);
+      const reveal=!isWriting && (review || (paged && partChecked));
       const ungraded=!!m.practiceFormat && conflict(t,j);
-      const frozen=locked || (paged && checked);
-      const examGroup=exam && !review ? ` data-exam-part tabindex="-1" role="group" aria-label="Пункт ${h(labelFor(t,j))}"${j===i?' aria-current="step"':""}` : "";
+      const frozen=locked || (paged && partChecked);
+      const active=j===i && t.id===run.ids[run.at];
+      const examGroup=grouped ? ` tabindex="-1" role="group" aria-label="Пункт ${h(labelFor(t,j))}"${exam && !review?' data-exam-part':""}${active?' aria-current="step"':""}` : exam && !review ? ` data-exam-part tabindex="-1" role="group" aria-label="Пункт ${h(labelFor(t,j))}"${j===i?' aria-current="step"':""}` : "";
       let prompt=part.insertion?"":t.display?C.spbuStem(t, stem):stem(part.stem), response;
       if (format==="tone" || format==="order") {
         prompt="";
@@ -242,17 +246,30 @@
         }
         if(format==="clock") prompt=V.clock(part,reveal);
         if(format==="radical") prompt='<p class="radical-name">Найдите графему <b>«'+h(part.stem.trim().replace(/[.。]+$/u,""))+'»</b>.</p>';
-        response=isWriting?writing(t,j,value,locked):controls(t,j,value,frozen,reveal,!review && (paged || j===i),format,paged && !frozen);
+        response=isWriting?writing(t,j,value,locked):controls(t,j,value,frozen,reveal,!review && (grouped?active:(paged || j===i)),format,paged && !frozen && !checkTogether);
       }
-      if(ungraded)response="";
+      if(ungraded)response=grouped && !locked?'<p class="resource-note">Пункт исключён из оценки.</p>':"";
       const keyNote=part.keyNote && reveal ? '<p class="resource-note">'+h(part.keyNote)+'</p>' : "";
       const original=(format==="tone" || format==="order") && !review ? `<details class="format-original"><summary>Как в бланке</summary><p>${h(m.instruction)}</p><div class="preserve">${h(part.stem)}</div><ol>${part.options.map(o=>"<li>"+h(o)+"</li>").join("")}</ol></details>` : "";
-      return `<section class="answer-block" data-item="${j}"${examGroup}>${paged || t.origin?"":`<h3 class="part-label">Пункт ${h(labelFor(t,j))}</h3>`}${prompt}${response}${reveal || ungraded?verdict(t,j,value,format):""}${keyNote}${original}</section>`;
+      let actions="";
+      if(grouped && paged && !isWriting && !checkTogether){
+        if(!partChecked && format && !ungraded && !part.textInput)actions+=button("commit-part","Проверить ответ","outline","",value?"":"disabled");
+        if(!partChecked)actions+=button("skip-part",ungraded?"Отметить как просмотренный":"Пропустить пункт","plain");
+        if(partChecked && format && !ungraded && value && !expected(t,j).includes(value))actions+=button("retry-part","Попробовать снова","plain");
+      }
+      return `<section class="answer-block" data-item="${j}"${examGroup}>${(paged && !grouped) || t.origin?"":`<h3 class="part-label">Пункт ${h(labelFor(t,j))}</h3>`}${prompt}${response}${reveal || (ungraded && !grouped)?verdict(t,j,value,format):""}${keyNote}${original}${actions?'<div class="elo-part-actions">'+actions+'</div>':""}</section>`;
     }).join("");
     let body = blocks;
     if(!parts.length) {
       const old=typeof val==="string" && val && m.parts?.length;
       body=`${t.display?C.spbuStem(t, stem):m.stem?stem(m.stem):""}${old?`<div class="preserve old-prompts">${m.parts.map((p,j)=>h(labelFor(t,j)+". "+p.stem)).join("\n")}</div>`:""}${writing(t,null,val,locked)}`;
+    }
+    if(grouped){
+      if(!parts.length)body='<section class="answer-block" data-item="0" tabindex="-1">'+body+'</section>';
+      if(locked)body+=isWriting?selfFeedback(t,run,false):detailed(t,run,false);
+      else if(isWriting && !exam)body+=button("check","Перейти к самопроверке","outline","",R.hasAnswer(val)?"":"disabled");
+      else if(checkTogether)body+=button("check-answers","Проверить ответы","primary","",R.hasAnswer(val)?"":"disabled");
+      return body;
     }
     const nextTask=review ? (lastTask?`<a class="primary" href="${runHref(run.id)}">К результатам</a>`:button("review-next","Следующее задание","primary")) :
       (lastTask?button("end-last","К результатам","primary"):button("next","Следующее задание","primary"));
@@ -280,6 +297,8 @@
     const {t,p}=question(run,run.at), m=model(t);
     const route=review?runHref(run.id):run.mode==="exam"?"#/archive":"#/practice";
     const mode=review?"Разбор":run.mode==="exam"?"Полный вариант":"Практика";
+    if (C.spbuGroups?.has(t.id)) return C.spbuGroups.page({t,p,run,review,route,mode,navigation:partNavigation(run,review)});
+    if (C.eloSources?.has(t.id)) return C.eloSources.page({t,p,run,review,route,mode,navigation:partNavigation(run,review)});
     const source=material(t,run,review);
     if (C.spbuQuestion) {
       let content;
@@ -344,6 +363,7 @@
   };
   function jump(index){
     const run=runNow();if(!run||run.finished)return;
+    if (C.spbuGroups?.focusIndex(run,Number(index)) || C.eloSources?.focusIndex(run,Number(index))) return;
     run.at=Math.min(run.ids.length-1,Math.max(0,Number(index)||0));
     save(run);render(true);
   }
@@ -352,10 +372,15 @@
     location.hash=runHref(run.id)+"/review/"+Math.min(run.ids.length-1,Math.max(0,Number(index)||0));
   }
   handlers.jump=jump;handlers["review-jump"]=review;
-  handlers.prev=()=>jump(runNow().at-1);handlers.next=()=>jump(runNow().at+1);
-  handlers["review-prev"]=()=>review(runNow().at-1);handlers["review-next"]=()=>review(runNow().at+1);
+  function adjacent(run,delta) {
+    const index=run.at+delta;
+    return index>=0 && index<run.ids.length?index:-1;
+  }
+  handlers.prev=()=>jump(adjacent(runNow(),-1));handlers.next=()=>jump(adjacent(runNow(),1));
+  handlers["review-prev"]=()=>review(adjacent(runNow(),-1));handlers["review-next"]=()=>review(adjacent(runNow(),1));
   handlers.finish=()=>{const run=runNow();if(run && !run.finished)location.hash=runHref(run.id)+"/finish";};
   function refreshArea(run,focus) {
+    if(C.eloSources?.refresh(run,focus))return;
     const area=main.querySelector(".interactive");
     if(!area)return;
     const openClock=area.querySelector(".clock-source[open]")?.closest("[data-item]")?.dataset.item;
@@ -385,7 +410,7 @@
     refreshArea(run,".quick-verdict");
   }
   function activateExamPart(block) {
-    if (!block || block.getAttribute("aria-current")==="step") return;
+    if (!block || block.closest("[data-elo-sheet]") || block.getAttribute("aria-current")==="step") return;
     const run=runNow();
     const {t}=question(run,run.at);
     const area=block.closest(".interactive");
@@ -404,7 +429,7 @@
   main.addEventListener("keydown", event => {
     const target=event.target;
     const exercise=target.closest(".exercise[tabindex]");
-    if (!exercise || event.defaultPrevented || event.isComposing || event.keyCode===229 ||
+    if (!exercise || exercise.hasAttribute("data-source-sheet") || event.defaultPrevented || event.isComposing || event.keyCode===229 ||
         event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || target.isContentEditable) return;
     if (target.matches("input[data-text-answer]") && event.key === "Enter") {
       const action = exercise.querySelector('[data-do="commit-part"]:enabled, .lesson-turn :is([data-do="next"],[data-do="end-last"]):enabled');
@@ -463,12 +488,13 @@
     const {t}=question(run,run.at),i=Number(el.dataset.part),part=partsFor(t,run)[i];
     if(!part || (model(t).practiceFormat && conflict(t,i)) || run.marks[t.id] || !opts(part).some(o=>o.key===key))return;
     const step=stepFor(run,t);
-    if(run.mode==="practice" && (step.at!==i || step.checked[i]))return;
+    const checkTogether=C.eloSources?.checksTogether(t,run);
+    if(run.mode==="practice" && (step.at!==i || (!checkTogether && step.checked[i])))return;
     if(run.mode==="exam") activateExamPart(el.closest("[data-exam-part]"));
     savePart(run,t,i,key);
     if(run.mode==="practice"){
       const format=model(t).practiceFormat;
-      if(format){
+      if(format || checkTogether){
         save(run);refreshArea(run,format==="gap"?".gap-sentence":'.answer-option[aria-pressed="true"]');
       }else checkStep(run,t,i);
       return;
@@ -532,11 +558,12 @@
       step.checked[step.at]=true;
       if(R.partIndices(t,run).every(j=>step.checked[j]))grade(run,t.id);
     }
+    if(main.querySelector("[data-elo-sheet]")){save(run);refreshArea(run,".quick-verdict");return;}
     if(step.at!==R.partIndices(t,run).at(-1)){moveStep(1);return;}
     if(t.mode==="self")grade(run,t.id);
     save(run);
     if(run.marks[t.id]?.status==="self"){refreshArea(run,".writing-check");return;}
-    if(run.at<run.ids.length-1)jump(run.at+1);else handlers["end-last"]();
+    const next=adjacent(run,1);if(next>=0)jump(next);else handlers["end-last"]();
   };
   handlers["end-last"]=()=>{
     const run=runNow();
@@ -547,18 +574,26 @@
     const run=runNow();if(!run||run.mode!=="practice"||run.finished)return;
     const {t}=question(run,run.at);
     if(t.mode!=="self" || !R.hasAnswer(run.answers[t.id]) || run.marks[t.id])return;
-    grade(run,t.id);save(run);render();
+    grade(run,t.id);save(run);if(C.eloSources?.refresh(run,".writing-check"))return;render();
     main.querySelector(".feedback")?.scrollIntoView({block:"nearest"});
+  };
+  handlers["check-answers"]=()=>{
+    const run=runNow();if(!run || run.finished)return;
+    const {t}=question(run,run.at);
+    if(!C.eloSources?.checksTogether(t,run) || run.marks[t.id] || !R.hasAnswer(run.answers[t.id]))return;
+    grade(run,t.id);
+    save(run);
+    refreshArea(run,".quick-verdict");
   };
   handlers.skip=()=>{
     const run=runNow();if(!run||run.finished)return;
-    if(run.at===run.ids.length-1) handlers.finish();else jump(run.at+1);
+    const next=adjacent(run,1);if(next<0) handlers.finish();else jump(next);
   };
   handlers.self=status=>{
     const run=runNow();if(!run||!["correct","wrong"].includes(status))return;
     const {t}=question(run,run.at);
     if(t.mode!=="self"||!run.marks[t.id]||!R.hasAnswer(run.answers[t.id]))return;
-    setMark(run,t.id,status);save(run);render();
+    setMark(run,t.id,status);save(run);if(!C.eloSources?.refresh(run,".writing-check"))render();
   };
   handlers.submit=()=>{
     const run=runNow();if(!run||run.finished)return;
@@ -580,6 +615,7 @@
     start(run.mode,run.title,run.ids,run.paperId,run.partScope);
   };
   Object.assign(C,{labelFor,describe});
+  C.sessionParts={interactive,material,currentQuotes,stepFor,partsFor};
   main.addEventListener("input",e=>{
     const el=e.target, slot=el.dataset.response;
     if(slot===undefined)return;
@@ -591,9 +627,10 @@
       values[Number(slot)]=el.value;run.answers[t.id]=values;
     }
     save(run);
-    const check=main.querySelector('[data-do="check"]');
+    const section=el.closest("[data-elo-task]") || main;
+    const check=section.querySelector('[data-do="check"],[data-do="check-answers"]');
     if(check)check.disabled=!R.hasAnswer(run.answers[t.id]);
-    const commit=main.querySelector('[data-do="commit-part"]');
+    const commit=(el.closest("[data-item]") || section).querySelector('[data-do="commit-part"]');
     if(commit)commit.disabled=!el.value.trim();
   });
 })();

@@ -1,0 +1,41 @@
+.idiom-sheet > header h1 { margin:.2em 0 .12em; }
+.idiom-sheet .idiom-hint { font-size:1rem; line-height:1.5; max-width:78ch; }
+.idiom-work { display:grid; grid-template-columns:minmax(0,1fr) minmax(195px,24%); gap:clamp(18px,3vw,36px); align-items:start; padding-top:18px; border-top:1px solid var(--line); }
+.idiom-passage { font:clamp(1.18rem,1.8vw,1.5rem)/1.9 var(--font-han); line-break:strict; overflow-wrap:anywhere; }
+.idiom-passage p { max-width:none; }
+.idiom-passage p+p { margin-top:.45em; }
+.idiom-token { white-space:nowrap; }
+.idiom-gap,.idiom-unused { display:inline-flex; gap:4px; align-items:baseline; justify-content:center; min-width:2.6rem; min-height:1.6rem; padding:1px 6px 3px; margin-inline:.08em; border:1px solid transparent; border-bottom:2px solid #a09883; border-radius:4px 4px 2px 2px; background:#f3efe3; vertical-align:baseline; line-height:1.2; }
+.idiom-unused,.idiom-number,.idiom-mark { font:600 .75rem/1.4 var(--font-text); }
+.idiom-word { font:.94em/1.2 var(--font-han); }
+.idiom-gap[aria-pressed="true"] { background:var(--selection); border-color:var(--current); color:var(--current); }
+.idiom-gap.correct { background:var(--sage); color:var(--jade); border-bottom-color:var(--jade); }
+.idiom-gap.wrong { background:var(--pale); color:var(--deep); border-bottom-color:var(--red); }
+.idiom-gap.skipped { border-bottom-style:dashed; }
+.idiom-gap:is(.correct,.wrong,.skipped)[aria-pressed="true"] { outline:2px solid var(--current); outline-offset:1px; }
+.idiom-bank { position:sticky; top:8px; padding:12px 14px; border:1px solid #d9d0bd; border-radius:5px; background:#f5f1e6; }
+.idiom-bank-head { display:flex; justify-content:space-between; align-items:baseline; gap:4px 8px; flex-wrap:wrap; padding-bottom:8px; }
+.idiom-bank-head h2 { font:700 1.65rem/1.1 var(--font-display); }
+.idiom-bank-head span { font-size:.78rem; color:var(--current); }
+.idiom-options { display:grid; gap:5px; }
+.idiom-option { display:inline-flex; gap:9px; align-items:center; min-height:44px; padding:5px 9px; background:var(--paper); border:1px solid #c9c1b1; border-radius:4px; text-align:start; }
+.idiom-option span { font:1.18rem/1.25 var(--font-han); }
+.idiom-option kbd { color:var(--muted); font:600 .78rem/1 var(--font-text); }
+.idiom-option:hover:enabled,.idiom-option[aria-pressed="true"] { background:var(--selection); border-color:var(--current); }
+.idiom-option:disabled { opacity:.85; }
+.idiom-feedback { font-size:.86rem; }
+.idiom-feedback:not(:empty) { margin:9px 0 0; }
+.idiom-actions,.idiom-foot { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 16px; }
+.idiom-actions { justify-content:flex-start; margin-top:16px; padding-top:12px; border-top:1px solid var(--line); }
+.idiom-foot { margin-top:12px; font-size:.85rem; }
+@media(max-width:760px) {
+  .idiom-work { display:flex; flex-direction:column; gap:14px; padding-top:12px; }
+  .idiom-bank { order:-1; top:0; z-index:2; width:100%; max-height:44vh; overflow:auto; padding:7px 9px; }
+  .idiom-bank-head { padding-bottom:4px; }
+  .idiom-bank-head h2 { font-size:1.4rem; }
+  .idiom-options { display:flex; flex-wrap:wrap; gap:3px 5px; }
+  .idiom-option { gap:4px; padding:3px 5px; }
+  .idiom-option span { font-size:1.03rem; }
+  .idiom-gap { min-height:29px; }
+  .idiom-mark,.idiom-number { font-size:.72rem; }
+}

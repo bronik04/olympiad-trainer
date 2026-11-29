@@ -90,6 +90,7 @@
       <aside class="setup"><h2>Ваш раунд</h2><p aria-live="polite">${selected?"Доступно":"Все темы ·"} ${taskCount(count)}</p>
       ${selected?'<ul class="round-topics">'+selected+'</ul>':""}
       ${formats.length?field("Формат практики","format",formats,f.format,"Все форматы"):""}${field("Размер раунда","size",sizes.map(n=>[String(n),taskCount(n)]),String(size),null)}
+      ${(C.spbuGroups || C.eloSources) && groups.some(g=>g.items.some(({t})=>(C.spbuGroups || C.eloSources).has(t.id))) ? '<small>Текст или запись входят в раунд со всеми вопросами. Поэтому заданий может быть больше.</small>' : ""}
       ${button("practice","Начать практику","primary","",count && !unavailable?"":"disabled")}${unavailable?'<small>Измените фильтры или снимите выбор с темы или вида без заданий.</small>':""}</aside></div>`;
   };
   C.main.addEventListener("toggle",e=>{
@@ -133,10 +134,32 @@
     filters.practice.openTopics.clear();
     render();C.main.querySelector(".all-topics")?.focus({preventScroll:true});
   };
+  function sampleSources(groups,size,expand) {
+    const picked = new Set(), covered = new Set();
+    const pools = groups.map(({items})=>R.sample(items,Math.min(items.length,Math.max(size,groups.length))));
+    const add = ({t}) => {
+      for (const id of expand([t.id])) picked.add(id);
+    };
+    // Cover every requested kind before filling the remaining places.
+    for (const [index,pool] of pools.entries()) {
+      if (!pool.length) continue;
+      if (!groups[index].items.some(({t})=>picked.has(t.id))) add(pool[0]);
+      covered.add(pool[0].t.id);
+    }
+    const rest = pools.flat().filter(({t})=>!covered.has(t.id));
+    for (const item of R.sample(rest,rest.length)) {
+      if (picked.size >= size) break;
+      add(item);
+    }
+    return [...picked].map(id=>byTask.get(id));
+  }
+
+  C.sampleSources=sampleSources;
   handlers.practice=()=>{
     const f=filters.practice,{groups}=practicePool(),size=Number(f.size);
     if(groups.some(group=>!group.items.length))return;
-    const batch=groups.length===1?R.sample(groups[0].items,size):R.mixedSample(groups.map(group=>group.items),size);
+    const sources=C.spbuGroups || C.eloSources;
+    const batch=sources && groups.some(g=>g.items.some(({t})=>sources.expand([t.id]).length>1)) ? sampleSources(groups,size,sources.expand) : groups.length===1?R.sample(groups[0].items,size):R.mixedSample(groups.map(group=>group.items),size);
     const title=[...f.topics].map(([topic,kinds])=>kinds.size?topic+" ("+[...kinds].join(", ")+")":topic).join(" · ");
     start("practice",[title,C.practiceFormats.names[f.format]].filter(Boolean).join(" · ") || "Все темы",batch.map(({t})=>t.id));
   };
