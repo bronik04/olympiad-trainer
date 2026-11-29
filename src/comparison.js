@@ -1,6 +1,6 @@
 (function(){
   "use strict";
-  const C=window.EloApp;
+  const C=window.OlympiadApp;
   if (!C) return;
   const {R, byTask, runs, pages, handlers, h, button, labelFor, describe}=C;
   const names={correct:"Верно", wrong:"Ошибка", skipped:"Пропущено", outside:"Вне попытки", disputed:"Расхождение в ключе"};

@@ -1,24 +1,15 @@
 (function(){
   "use strict";
-  const main = document.getElementById("main");
-  if (!window.ELO_BANK?.papers?.length) {
-    const help = location.protocol === "file:"
-      ? "Проверьте, что папка data находится рядом с открытым HTML-файлом."
-      : "Проверьте подключение к интернету и попробуйте ещё раз.";
-    main.innerHTML = '<section class="page-title"><h1>Банк заданий не загрузился</h1><p>'+help+'</p><button type="button" class="primary">Повторить загрузку</button></section>';
-    main.querySelector("button").addEventListener("click",()=>location.reload());
-
-    return;
-  }
-  const R = window.EloRules;
-  const school = window.ELO_BANK.school || "elo";
-  const {papers, files} = window.ELO_BANK;
-  papers.sort((a,b) => b.year.localeCompare(a.year) || a.stage.localeCompare(b.stage,"ru") || parseInt(a.grade)-parseInt(b.grade) || a.variant.localeCompare(b.variant,"ru",{numeric:true}));
+  const C = window.OlympiadShell;
+  const bank = window.OLYMPIAD_BANK;
+  if (!C || !bank?.papers?.length || (bank.school && bank.school !== C.school)) return;
+  const {R, main, school, olympiad, h, path, runHref, pages, handlers} = C;
+  const {papers, files = {}} = bank;
+  papers.sort((a,b) => b.year.localeCompare(a.year) || a.stage.localeCompare(b.stage,"ru") || parseInt(a.grade)-parseInt(b.grade) || (a.variant || "").localeCompare(b.variant || "","ru",{numeric:true}));
   const byPaper = new Map(papers.map(p => [p.id,p]));
   const byTask = new Map();
   for (const p of papers) for (const t of p.tasks) byTask.set(t.id, {t,p});
   const years = [...new Set(papers.map(p => p.year))];
-  const h = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
   const button = (action,label,cls="",value="",extra="") => `<button type="button" class="${cls}" data-do="${action}" data-value="${h(value)}" ${extra}>${h(label)}</button>`;
   const field = (label,name,options,current,all) => `<label class="filter"><span>${h(label)}</span><select data-filter="${name}">${all === null ? "" : `<option value="">${h(all)}</option>`}${options.map(o => {const [val,txt]=Array.isArray(o)?o:[o,o];return `<option value="${h(val)}"${String(current)===String(val)?" selected":""}>${h(txt)}</option>`;}).join("")}</select></label>`;
   const taskCount = n => R.numeral(n,["задание","задания","заданий"]);
@@ -30,11 +21,7 @@
     const download = /\.docx?$/i.test(path || "") ? ` download="${h(rel.split("/").at(-1))}"` : "";
     return path ? `<a${download} href="${h(path)}${Number(page)>0 && /\.pdf$/i.test(path) ? "#page="+Number(page) : ""}" target="_blank" rel="noopener">${h(label || rel.split("/").at(-1))}</a>` : "";
   };
-  const path = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean).map(part => {try{return decodeURIComponent(part)}catch{return ""}});
-  const runHref = id => "#/run/" + encodeURIComponent(id);
   const filters = {archive:{}, practice:{size:"10",topics:new Map(),openTopics:new Set()}, sources:{}};
-  const handlers = {};
-  const pages = {};
   const runs = new Map();
   const key = school + "-trainer:run:v1:";
   const validRun = run => run && typeof run.id === "string" && Array.isArray(run.ids) && run.ids.length && run.ids.every(id=>byTask.has(id)) && run.answers && run.marks;
@@ -74,8 +61,8 @@
   }
   function start(mode,title,ids,paperId=null,partScope=null,assignment=null) {
     if (!ids.length) return;
-    const sources=C.spbuGroups || C.eloSources;
-    if (mode==="practice" && sources && !partScope && !assignment) ids=sources.expand(ids);
+    const sources=C.groups;
+    if (mode==="practice" && sources?.expand && !partScope && !assignment) ids=sources.expand(ids);
     const run = {id:crypto.randomUUID?.() || Date.now().toString(36)+Math.random().toString(36).slice(2),mode,title,paperId,ids,at:0,answers:{},marks:{},finished:false,started:Date.now()};
     if (partScope) run.partScope=partScope;
     if (assignment) run.assignment=assignment;
@@ -86,7 +73,7 @@
   }
   let previousHash;
   function render(reset=false){
-    const [route=school === "spbu" ? "archive" : "home",id,sub,index]=path();
+    const [route=olympiad.defaultRoute,id,sub,index]=path();
     const name = Object.hasOwn(pages,route) ? route : "home";
     if (location.hash !== previousHash && name === "practice" &&
         id === "grade" && C.grades.includes(sub)) {
@@ -133,19 +120,16 @@
     else if (reset) main.focus({preventScroll:true});
     if (reset) window.scrollTo(0,0);
     if (name === "run") {
-      C.spbuGroups?.restoreFocus(runs.get(id));
-      C.eloSources?.restoreFocus(runs.get(id));
+      C.groups?.restoreFocus?.(runs.get(id));
     }
   }
-  const C=window.EloApp={R,school,papers,files,byPaper,byTask,main,years,h,button,field,taskCount,paperCount,gradeName,localFile,linkFile,path,runHref,filters,handlers,pages,runs,save,start,render};
+  Object.assign(C, {bank,papers,files,byPaper,byTask,years,button,field,taskCount,paperCount,gradeName,
+    localFile,linkFile,filters,runs,save,start,render});
+  window.OlympiadApp = window.EloApp = C;
   loadRuns();
   window.addEventListener("storage", e => {
     if (!e.key?.startsWith(key) || !e.newValue) return;
     try { const run=JSON.parse(e.newValue); if(validRun(run)) {restoreRun(run);if (document.activeElement?.closest("input,textarea,select")==null) render();}} catch {}
-  });
-  main.addEventListener("click", e => {
-    const b=e.target.closest("[data-do]");
-    if(b && handlers[b.dataset.do]) handlers[b.dataset.do](b.dataset.value,b);
   });
   main.addEventListener("change",e=>{
     const el=e.target;
@@ -163,6 +147,4 @@
     render();
     main.querySelector(`[data-filter="${el.dataset.filter}"]`)?.focus({preventScroll:true});
   });
-  window.addEventListener("hashchange",()=>{ if (location.hash==="#main") return; render(true);});
-  window.addEventListener("DOMContentLoaded",()=>render(),{once:true});
 })();

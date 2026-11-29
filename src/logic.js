@@ -285,5 +285,5 @@ function choiceText(task, label, value) {
   }
   const api = {responses, responseSummary, responsePlan, responseHistory, partCorrect, plural, numeral, year, matches, normalized, evaluate, hasAnswer, filled, sample, mixedSample, category, choiceText, summary, latestMarks, partIndices, partOutcomes, autoStatus, learningProgress};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else scope.EloRules = api;
+  else scope.OlympiadRules = scope.EloRules = api;
 })(globalThis);

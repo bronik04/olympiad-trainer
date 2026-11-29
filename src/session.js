@@ -1,12 +1,11 @@
 (function(){
   "use strict";
-  const C = window.EloApp;
+  const C = window.OlympiadApp;
   if (!C) return;
-  const {R,main,byTask,h,button,taskCount,linkFile,localFile,pages,handlers,runs,save,start,render,runHref,stamp} = C;
+  const {R,main,byTask,h,button,localFile,pages,handlers,runs,save,start,render,runHref,stamp} = C;
   const F=C.practiceFormats, V=C.visualPractice;
   const runNow = () => runs.get(C.path()[1]);
   const question = (run,index) => byTask.get(run.ids[index]);
-  const decision = {correct:"Верно",wrong:"На повторение",self:"Ждёт самопроверки",skipped:"Без ответа",unavailable:"Нет записи",disputed:"Без оценки"};
   const images = (list, caption) => [list || []].flat().filter(Boolean).map((src,i) =>
     `<figure><a href="${h(src)}" target="_blank" rel="noopener"><img loading="lazy" src="${h(src)}" alt="${h(caption)}${i?" (продолжение)":""}"></a></figure>`).join("");
   const answerKeys = "1234567890-";
@@ -60,6 +59,9 @@
     const options = opts(part);
     return keys.map(k=>options.find(o=>o.key===k)?.text || k).join(" / ");
   }
+  const {verdict,detailed,selfFeedback,results,decision}=C.createSessionFeedback({
+    model,partValue,labelFor,expected,conflict,describe,images
+  });
   function partNavigation(run,review) {
     return `<details class="question-map"><summary>Задание ${run.at+1} из ${run.ids.length}</summary><div>${run.ids.map((id,i)=>{
       const {t}=byTask.get(id), mark=run.marks[id], current=i===run.at;
@@ -67,29 +69,25 @@
       return button(review?"review-jump":"jump",run.mode==="exam"?String(t.number):String(i+1),"cell "+(mark?mark.status:"")+(current?" current":""),i,`aria-label="Задание ${h(t.number)}, ${h(state)}"${current?' aria-current="step"':""}`);
     }).join("")}</div></details>`;
   }
-  function reference(t) {
-    const {p}=byTask.get(t.id);
-    const rels=[t.source,t.keySource,t.criteriaSource,...(p.sources||[]).filter(s=>/ответ|решени|ключ|критери/i.test(s.split("/").at(-1)))];
-    const wording=model(t).parts?.some(part=>part.insertion) ? '<p>'+h(model(t).instruction)+'</p>' : "";
-    const links = [...new Set(rels.filter(rel => rel && localFile(rel)))];
-    if (!links.length && !wording) return "";
-    const list = links.map(rel => `<li>${linkFile(rel,null,rel===t.source?t.page:rel===t.keySource?t.keyPage:0)}</li>`).join("");
-    return `<details class="ref-links"><summary>${links.length ? "Источники задания" : "Формулировка задания"}</summary>${wording}${list ? `<ul>${list}</ul>` : ""}</details>`;
-  }
   function currentQuotes(t,run){
     const step=stepFor(run,t), i=step.at;
-    if(C.eloSources?.checksTogether(t,run) && !run.marks[t.id])return [];
+    if(C.groups?.checksTogether?.(t,run) && !run.marks[t.id])return [];
     return step.checked[i] || run.marks[t.id] || conflict(t,i) ? model(t).parts[i]?.evidence?.quotes || [] : [];
   }
   function material(t,run,review,includeSource=true) {
     const m=model(t);
     const sections=[];
-    if(includeSource && t.audio && localFile(t.audio))sections.push(`<section class="media-source"><h2>${t.origin && t.transcript?"Учебная озвучка":"Аудиозапись"}</h2>${t.origin && t.transcript?'<p class="resource-note">Синтез речи по официальной расшифровке СПбГУ.</p>':""}<audio controls data-run="${h(run.id)}" preload="metadata" src="${h(localFile(t.audio))}" aria-label="Аудиозапись задания"></audio></section>`);
+    const audioNote=t.display?.audioNote;
+    if(includeSource && t.audio && localFile(t.audio))sections.push(`<section class="media-source"><h2>${audioNote?"Учебная озвучка":"Аудиозапись"}</h2>${audioNote?'<p class="resource-note">'+h(audioNote)+'</p>':""}<audio controls data-run="${h(run.id)}" preload="metadata" src="${h(localFile(t.audio))}" aria-label="Аудиозапись задания"></audio></section>`);
     if (includeSource && t.origin && t.transcript && (review || run.mode==="practice")) sections.push('<details class="reading-source"><summary>'+(review?"Расшифровка аудирования":"Показать текст записи")+'</summary><div lang="zh-Hans" class="reading-text preserve">'+h(t.transcript)+'</div></details>');
     const sharedList=m.material?.startsWith("Все пункты задания\n");
     const materialText=sharedList?m.material.slice("Все пункты задания\n".length):m.material;
     const guided=run.mode==="practice" && m.practiceFormat==="reading";
-    if(includeSource && materialText)sections.push(`<details class="reading-source" open><summary>${h(m.materialTitle || (sharedList?"Все пункты задания":t.audioAlternative?"Текст аудиозаписи":/чтен|текст/i.test(t.topic+" "+m.instruction)?"Текст задания":"Материал задания"))}</summary><div class="reading-text preserve"${guided?' data-guided-passage lang="zh-Hans"':""}>${t.display?.gap?C.spbuGaps(materialText,t.display):guided && !review?V.passage(materialText,currentQuotes(t,run)):h(materialText)}</div></details>`);
+    if(includeSource && materialText){
+      const gapText=t.display?.gap ? C.exerciseView?.gaps?.(materialText,t.display) : undefined;
+      const passage=gapText ?? (guided && !review?V.passage(materialText,currentQuotes(t,run)):h(materialText));
+      sections.push(`<details class="reading-source" open><summary>${h(m.materialTitle || (sharedList?"Все пункты задания":t.audioAlternative?"Текст аудиозаписи":/чтен|текст/i.test(t.topic+" "+m.instruction)?"Текст задания":"Материал задания"))}</summary><div class="reading-text preserve"${guided?' data-guided-passage lang="zh-Hans"':""}>${passage}</div></details>`);
+    }
     if((m.useOriginal && !(run.mode==="practice" && m.parts?.every(p=>p.pairContext))) || (t.mode==="self" && (t.images?.length || t.image))) {
       const scans=images(t.images||t.image,(t.display?.imageTitle || "Фрагмент бланка")+" · задание "+t.number);
       sections.push(`<details class="reading-source" open><summary>${h(t.display?.imageTitle || "Фрагмент задания")}</summary>${scans || `<div class="reading-text preserve">${h(t.prompt)}</div>`}</details>`);
@@ -106,6 +104,12 @@
     }
     return `<div class="part-stem preserve">${h(text)}</div>`;
   }
+  function exerciseStem(t,part,value,locked) {
+    const bank=part?.textInput ? C.exerciseView?.wordBank?.(t,value,locked) : undefined;
+    if(bank!=null)return bank;
+    if(part?.insertion)return "";
+    return C.exerciseView?.stem?.(t,stem,part) ?? stem(part ? part.stem : model(t).stem);
+  }
   function insertionControls(t,i,value,locked,reveal,active) {
     const {word,segments,keys,labels}=model(t).parts[i].insertion;
     if (labels && reveal) return ""; // The verdict renders the completed sentence.
@@ -116,7 +120,8 @@
       if (j===keys.length) return text;
       const key=String(keys[j]), chosen=String(value)===key, good=solutions.includes(key);
       const style=good?" right":chosen?(reveal && !conflict(t,i)?" mistaken":" chosen"):"";
-      const shortcut=locked ? "" : ' data-shortcut="'+h(key)+'"'+(active?' aria-keyshortcuts="'+h(key)+'"':"");
+      const letter=/^[A-Z]$/i.test(labels?.[j] || "") ? labels[j].toUpperCase() : "";
+      const shortcut=locked ? "" : ' data-shortcut="'+h(key)+'"'+(letter?' data-letter-shortcut="'+letter+'"':"")+(active?' aria-keyshortcuts="'+h(key)+(letter?" "+letter:"")+'"':"");
       const filled=key===solution;
       const marker=labels?.[j] ?? key;
       const label="Позиция "+marker+(filled?" · "+word:"");
@@ -128,7 +133,10 @@
   }
   function controls(t,i,value,locked,reveal,active,format,canCommit) {
     const part=model(t).parts[i];
-    if (t.display?.errorSegments) return C.spbuFragments(t,i,value,locked,reveal ? expected(t,i) : [],active);
+    if (C.exerciseView?.fragments) {
+      const fragments=C.exerciseView.fragments(t,i,value,locked,reveal ? expected(t,i) : [],active);
+      if(fragments!=null)return fragments;
+    }
     if (part.textInput) {
       const checkLabel=t.parts?.[i]?.inputKind==="correction"?"Проверка":"Проверить";
       const check=canCommit?button("commit-part",checkLabel,"primary","",value.trim()?"":"disabled"):"";
@@ -159,60 +167,6 @@
     return `<label class="written-response"><span>${h(label)}</span><textarea data-response="${slot}" rows="${i===null?5:2}"${rule?` aria-describedby="${h(id)}"`:""} ${locked?"readonly":""}>${h(value)}</textarea></label>`+
       (rule?C.writingVolume.render(id,rule,value):"");
   }
-  function verdict(t,i,value,format) {
-    if(conflict(t,i))return `<p class="quick-verdict" role="status"><strong>Расхождение в ключе · без оценки</strong><span>${h(model(t).parts[i].conflictNote || "Этот пункт исключён из автоматической оценки.")}</span></p>`;
-    const ok=R.partCorrect(t,i,value);
-    if (t.parts[i].inputKind === "correction") {
-      const result = ok ? "Верно" : value ? "Ответ не засчитан" : "Пункт пропущен";
-      return `<p class="quick-verdict ${ok?"positive":value?"negative":"neutral"}" role="status"><strong>${result}</strong>${ok?"":"<span>Возможный ответ — "+h(t.parts[i].answer)+"</span>"}</p>`;
-    }
-    const part=model(t).parts[i], keys=expected(t,i);
-    const answer=describe(part,keys);
-    const message=ok?"Верно":value?"Неверно":"Пункт пропущен";
-    const tone=ok?"positive":value?"negative":"neutral";
-    let sentence="";
-    if (format) {
-      const solution=describe(part,[ok?String(value):keys[0]]);
-      const detail=V.descriptions[format]
-        ? V.feedback(format,part,solution,value?describe(part,[String(value)]):"")
-        : F.explanation(format,part,value,keys);
-      return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${detail?'<span class="format-explanation">'+detail+'</span>':""}</p>`;
-    }
-    if (part.insertion) {
-      const {word,segments,labels}=part.insertion;
-      const chosen=ok ? R.normalized(value) : keys[0];
-      const inserted=labels ? '<mark>'+h(word)+'</mark>' : h(word);
-      const resolved=segments.map((s,j)=>h(s)+(part.insertion.keys[j]===chosen?inserted:"")).join("");
-      sentence='<span class="resolved-sentence" lang="zh-Hans">'+resolved+'</span>';
-    }
-    const fragmentNote=part.fragments && t.explanation ? '<span class="format-explanation preserve">'+h(t.explanation)+'</span>' : "";
-    return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${ok?"":`<span>Верный ответ — ${h(answer)}</span>`}${sentence}${fragmentNote}</p>`;
-  }
-  function studyNotes(t,showTranscript=true) {
-    return `${t.explanation?`<div class="preserve">${h(t.explanation)}</div>`:""}${images(t.keyImages,"Фрагмент официального решения")}${showTranscript && t.transcript && !t.origin?`<details><summary>Текст аудиозаписи</summary><div class="preserve">${h(t.transcript)}</div></details>`:""}${reference(t)}`;
-  }
-  function detailed(t,run,showTranscript=true) {
-    const rows=R.partIndices(t,run).map(i=>{
-      const part=model(t).parts[i], chosen=partValue(run.answers[t.id],i), keys=expected(t,i), ok=R.partCorrect(t,i,chosen);
-      if(conflict(t,i))return `<li><b>${h(labelFor(t,i))}</b><span>Расхождение в ключе</span><span>${h(part.conflictNote || "Пункт исключён из оценки.")}</span></li>`;
-      return `<li><b>${h(labelFor(t,i))}</b><span>${chosen?h(describe(part,[String(chosen)])):"Пропущено"}</span><strong class="${ok?"positive":chosen?"negative":"neutral"}">${ok?"Верно":"По ключу — "+h(describe(part,keys))}</strong></li>`;
-    }).join("");
-    return `<details class="explanation"><summary>Разбор задания</summary><ol class="answer-review">${rows}</ol>${studyNotes(t,showTranscript)}</details>`;
-  }
-  function selfFeedback(t,run,showTranscript=true) {
-    const status=run.marks[t.id]?.status;
-    const title=status==="correct"?"Самооценка · справился":status==="wrong"?"Самооценка · повторить":"Самопроверка";
-    const entries=t.layout?.parts?.length ? R.partIndices(t,run) : [0];
-    const notes=new Map();
-    for(const i of entries){
-      const response=run.answers[t.id];
-      const html=C.solutionNote(t,i,Array.isArray(response)?partValue(response,i):response || "");
-      if(html && !notes.has(html))notes.set(html,labelFor(t,i));
-    }
-    const selfNotes=[...notes].map(([html,label])=>(notes.size>1?'<h3 class="part-label">Пункт '+h(label)+'</h3>':"")+html).join("");
-    return `<section class="feedback writing-check"><h2>${title}</h2>${t.criteria?`<div class="criteria preserve">${h(t.criteria)}</div>`:""}${t.answer?`<p class="preserve">${h(t.answer)}</p>`:""}${selfNotes}${studyNotes(t,showTranscript)}
-      ${R.hasAnswer(run.answers[t.id])?`<div class="self-assess">${button("self","Справился",status==="correct"?"primary":"outline","correct")}${button("self","Нужно повторить",status==="wrong"?"primary":"outline","wrong")}</div>`:""}</section>`;
-  }
   function sequence(run,t,indices,step) {
     const outcomes=t.mode==="auto"?R.partOutcomes(t,run):null;
     const answers=run.answers[t.id];
@@ -232,7 +186,7 @@
     const m=model(t),parts=partsFor(t,run), mark=run.marks[t.id];
     const val=run.answers[t.id] || "", exam=run.mode==="exam", locked=review || !!mark;
     const paged=!exam && !review && parts.length>0;
-    const checkTogether=grouped && C.eloSources?.checksTogether(t,run);
+    const checkTogether=grouped && C.groups?.checksTogether?.(t,run);
     const step=stepFor(run,t);
     const indices=parts.length ? R.partIndices(t,run) : [];
     if (!indices.includes(step.at)) step.at=indices[0] ?? 0;
@@ -248,8 +202,7 @@
       const frozen=locked || (paged && partChecked);
       const active=j===i && t.id===run.ids[run.at];
       const examGroup=grouped ? ` tabindex="-1" role="group" aria-label="Пункт ${h(labelFor(t,j))}"${exam && !review?' data-exam-part':""}${active?' aria-current="step"':""}` : exam && !review ? ` data-exam-part tabindex="-1" role="group" aria-label="Пункт ${h(labelFor(t,j))}"${j===i?' aria-current="step"':""}` : "";
-      const hasBank=part.textInput && (t.display?.wordBank?.length || t.display?.words?.length || t.display?.sequence?.length);
-      let prompt=hasBank?C.wordEditor.render(t,value,frozen):part.insertion?"":t.display?C.spbuStem(t, stem):stem(part.stem), response;
+      let prompt=exerciseStem(t,part,value,frozen), response;
       if (format==="tone" || format==="order") {
         prompt="";
         response=F.render(format,part,formatState(step,j,part,value),frozen,value,expected(t,j));
@@ -279,7 +232,7 @@
     let body = blocks;
     if(!parts.length) {
       const old=typeof val==="string" && val && m.parts?.length;
-      body=`${t.display?C.spbuStem(t, stem):m.stem?stem(m.stem):""}${old?`<div class="preserve old-prompts">${m.parts.map((p,j)=>h(labelFor(t,j)+". "+p.stem)).join("\n")}</div>`:""}${writing(t,null,val,locked)}`;
+      body=`${exerciseStem(t,null,val,locked)}${old?`<div class="preserve old-prompts">${m.parts.map((p,j)=>h(labelFor(t,j)+". "+p.stem)).join("\n")}</div>`:""}${writing(t,null,val,locked)}`;
     }
     if(isWriting && C.writingMail)body+=C.writingMail.render(t,val);
     if(grouped){
@@ -311,27 +264,27 @@
       ${locked && isWriting?selfFeedback(t,run):locked && !isWriting && (!paged || lastPart)?detailed(t,run):""}
       <div class="lesson-turn"><div>${prev}</div><div>${next}</div></div>`;
   }
+  function questionBody(t,run,review) {
+    if (!["unavailable","disputed"].includes(t.origin)) return interactive(run,review);
+    const last = run.at === run.ids.length-1;
+    const next = review ? (last ? '<a href="'+runHref(run.id)+'" class="primary">К результатам</a>' : button("review-next","Дальше","primary"))
+      : button(last?"end-last":"next",last?"К результатам":"Дальше","primary");
+    const showReason = review || run.finished || run.mode==="practice";
+    const reason = t.origin === "disputed" && showReason ? '<p class="answer-origin"><strong>Расхождение в бланке · без оценки</strong></p><details class="reading-source"><summary>Почему пункт исключён</summary><p>'+h(t.explanation)+'</p>'+C.solutionNote(t,0,"")+'</details>' : "";
+    const options = t.sourceOptions?.length ? '<ol class="source-list">'+t.sourceOptions.map(value=>"<li>"+h(value)+"</li>").join("")+"</ol>" : "";
+    return '<p class="preserve">'+h(t.prompt)+'</p>'+options+reason+'<div class="lesson-turn"><div>'+(run.at>0?button(review?"review-prev":"prev","Назад","plain"):"")+'</div>'+next+'</div>';
+  }
   function questionView(run,review=false) {
     const {t,p}=question(run,run.at), m=model(t);
     const route=review?runHref(run.id):run.mode==="exam"?"#/archive":"#/practice";
     const mode=review?"Разбор":run.mode==="exam"?"Полный вариант":"Практика";
-    if (C.spbuGroups?.has(t.id)) return C.spbuGroups.page({t,p,run,review,route,mode,navigation:partNavigation(run,review)});
-    if (C.eloSources?.has(t.id)) return C.eloSources.page({t,p,run,review,route,mode,navigation:partNavigation(run,review)});
+    if (C.groups?.page && C.groups.has?.(t.id)) return C.groups.page({t,p,run,review,route,mode,navigation:partNavigation(run,review)});
     const source=material(t,run,review);
-    if (C.spbuQuestion) {
-      let content;
-      if (["unavailable","disputed"].includes(t.origin)) {
-        const last = run.at === run.ids.length-1;
-        const next = review ? (last ? '<a href="'+runHref(run.id)+'" class="primary">К результатам</a>' : button("review-next","Дальше","primary"))
-          : button(last?"end-last":"next",last?"К результатам":"Дальше","primary");
-        const showReason = review || run.finished || run.mode==="practice";
-        const reason = t.origin === "disputed" && showReason ? '<p class="answer-origin"><strong>Расхождение в бланке · без оценки</strong></p><details class="reading-source"><summary>Почему пункт исключён</summary><p>'+h(t.explanation)+'</p>'+C.solutionNote(t,0,"")+'</details>' : "";
-        const options = t.sourceOptions?.length ? '<ol class="source-list">'+t.sourceOptions.map(value=>"<li>"+h(value)+"</li>").join("")+"</ol>" : "";
-        content='<p class="preserve">'+h(t.prompt)+'</p>'+options+reason+'<div class="lesson-turn"><div>'+(run.at>0?button(review?"review-prev":"prev","Назад","plain"):"")+'</div>'+next+'</div>';
-      } else content=interactive(run,review);
-      return C.spbuQuestion({t,p,run,review,route,mode,source,navigation:partNavigation(run,review),
-        interactive:content,finish:review?"":button("finish",run.mode==="exam"?"Сдать вариант":"Завершить раунд","plain")});
-    }
+    const content=questionBody(t,run,review);
+    const navigation=partNavigation(run,review);
+    const finish=review?"":button("finish",run.mode==="exam"?"Сдать вариант":"Завершить раунд","plain");
+    const custom=C.exerciseView?.question?.({t,p,run,review,route,mode,source,navigation,interactive:content,finish});
+    if(custom!=null)return custom;
     const fullBrief=t.mode==="self" && m.instruction.length>160;
     const positionPractice=run.mode==="practice" && !review && m.parts?.length && m.parts.every(p=>p.insertion);
     const singleWord=positionPractice && m.parts.every(p=>p.insertion.word===m.parts[0].insertion.word);
@@ -341,14 +294,14 @@
     const heading=(!review && (visual?.title || titles[format])) || (positionPractice ? (singleWord?"Где поставить "+m.parts[0].insertion.word+"?":"Где поставить слово?") : fullBrief?(t.topic==="Говорение"?"Устное задание":m.material?"Вопрос по тексту":"Письменное задание"):m.instruction);
     const hints={tone:"Выберите тон каждого слога цифрами 0–4. Нажмите на иероглиф, чтобы изменить тон.",order:"Выбирайте фрагменты по порядку. Нажатие на фрагмент в собранной фразе убирает его.",gap:"Выберите слово и прочитайте предложение. До проверки слово можно заменить."};
     const shortcutHint=(visual?.hint || hints[format] || "Клавиша на кнопке выбирает ответ.")+' <kbd>Пробел</kbd> или <kbd>Enter</kbd> — '+(format?"проверить и продолжить.":"дальше.");
-    return `<div class="lesson"><div class="lesson-top"><div><a href="${route}">${review?"К результатам":run.mode==="exam"?"К вариантам":"К темам"}</a><span>${mode}</span></div>${partNavigation(run,review)}</div>
+    return `<div class="lesson"><div class="lesson-top"><div><a href="${route}">${review?"К результатам":run.mode==="exam"?"К вариантам":"К темам"}</a><span>${mode}</span></div>${navigation}</div>
       <article class="exercise" aria-labelledby="exercise-title"${!review && t.mode==="auto"?' aria-describedby="exercise-keys"':""}${review?"":' tabindex="-1"'}><header><h1 id="exercise-title" class="${heading.length>105?"long-title":""}">${h(heading)}</h1>
       ${!review && t.mode==="auto"?`<p id="exercise-keys" class="shortcut-hint">${shortcutHint}</p>`:""}</header>
       ${fullBrief?`<div class="writing-brief preserve">${h(m.instruction)}</div>`:""}${m.lengthHint?`<p class="length-hint">${h(m.lengthHint)}</p>`:""}
       ${m.requirements?`<details class="reading-source"><summary>Требования к работе</summary><div class="reading-text preserve">${h(m.requirements)}</div></details>`:""}
       ${source?`<div class="lesson-material">${source}</div>`:""}
-      <div class="interactive">${interactive(run,review)}</div></article>
-      <div class="lesson-foot"><span>${h(stamp(p))} · № ${h(t.number)}</span>${review?"":button("finish",run.mode==="exam"?"Сдать вариант":"Завершить раунд","plain")}</div></div>`;
+      <div class="interactive">${content}</div></article>
+      <div class="lesson-foot"><span>${h(stamp(p))} · № ${h(t.number)}</span>${finish}</div></div>`;
   }
   function firstEditableBlank(run){
     for(const id of run.ids){
@@ -373,21 +326,6 @@
     const missing=firstEditableBlank(run);
     return `<section class="finish-box"><h1>${run.mode==="exam"?"Сдать вариант?":"Завершить раунд?"}</h1><p>Отвечено на ${sum.answered} из ${sum.total} пунктов. ${sum.skipped?"Без ответа — "+sum.skipped+".":"Все доступные пункты заполнены."} ${sum.unavailable?"Без записи — "+sum.unavailable+".":""} После завершения откроется разбор.</p><div>${button("submit","Завершить и проверить","primary")}${missing?button("return-to-blanks","Вернуться к пропускам","outline"):'<a class="outline" href="'+runHref(run.id)+'">Вернуться к заданиям</a>'}</div></section>`;
   }
-  function results(run){
-    const sum=R.responseSummary(run,byTask);
-    const autoTasks=run.mode==="exam" && C.school==="elo"?run.ids.filter(id=>byTask.get(id).t.mode==="auto" && run.marks[id]?.status!=="unavailable"):[];
-    const whole=autoTasks.length?"<p>Целиком верно выполнено "+autoTasks.filter(id=>run.marks[id]?.status==="correct").length+" из "+autoTasks.length+" заданий с проверкой по ключу.</p>":"";
-    return `<section class="page-title"><h1>Результаты</h1><p>${h(run.title)} · ${taskCount(run.ids.length)}</p>${whole}</section>
-      <div class="progress-strip">${[["correct","Верно"],["wrong","Ошибки"],["self","Ждут самопроверки"],["skipped","Без ответа"],...(sum.unavailable?[["unavailable","Нет записи"]]:[]),...(sum.disputed?[["disputed","Без оценки"]]:[])].map(([k,label])=>`<div><strong>${sum[k]}</strong><span>${label}</span></div>`).join("")}</div>
-      ${sum.self?`<div class="repeat"><div><h2>Самопроверка</h2><p>Сверьте свою работу с материалами задания и отметьте результат.</p></div>${button("pending","Открыть работу","primary")}</div>`:""}
-      <div class="result-actions">${button("repeat-run","Повторить ошибки",sum.wrong?"primary":"outline","",sum.wrong?"":"disabled")}${sum.skipped?button("repeat-skips","Потренировать пропущенные","outline"):""}${button("again","Решить заново","outline")}</div>
-      <div class="section-head"><h2>Разбор по заданиям</h2></div><div class="review-list">${run.ids.map((id,i)=>{
-        const {t}=byTask.get(id),m=run.marks[id]?.status||"skipped";
-        const outcomes=R.responses(t,run), partial=outcomes.length>1 && outcomes.some(r=>r.status==="skipped") && outcomes.some(r=>r.status==="correct" || r.status==="wrong");
-        const label=partial?"Верно "+outcomes.filter(r=>r.status==="correct").length+" · ошибок "+outcomes.filter(r=>r.status==="wrong").length+" · пропущено "+outcomes.filter(r=>r.status==="skipped").length:decision[m];
-        return `<a href="${runHref(run.id)}/review/${i}"><strong>${h(run.mode==="exam"?t.number:i+1)}</strong><span>${h(t.skill||t.topic)}</span><small class="status ${partial?"partial":m}">${label}</small></a>`;
-      }).join("")}</div><div class="result-actions">${C.compareLink(run)}${C.shareControls()}<a href="#/progress">Все мои попытки</a></div>`;
-  }
   pages.run=(id,sub,i)=>{
     const run=runs.get(id);
     if(!run)return `<div class="empty"><h1>Попытка не найдена</h1><p>Сохранённые попытки доступны в браузере, где вы их начали.</p><a href="#/archive">Выбрать вариант</a></div>`;
@@ -403,7 +341,7 @@
   };
   function jump(index){
     const run=runNow();if(!run||run.finished)return;
-    if (C.spbuGroups?.focusIndex(run,Number(index)) || C.eloSources?.focusIndex(run,Number(index))) return;
+    if (C.groups?.focusIndex?.(run,Number(index))) return;
     run.at=Math.min(run.ids.length-1,Math.max(0,Number(index)||0));
     save(run);render(true);
   }
@@ -420,7 +358,8 @@
   handlers["review-prev"]=()=>review(adjacent(runNow(),-1));handlers["review-next"]=()=>review(adjacent(runNow(),1));
   handlers.finish=()=>{const run=runNow();if(run && !run.finished)location.hash=runHref(run.id)+"/finish";};
   function refreshArea(run,focus) {
-    if(C.eloSources?.refresh(run,focus))return;
+    if(C.groups?.refresh?.(run,focus))return;
+    if(main.querySelector("[data-source-sheet]")){render();return;}
     const area=main.querySelector(".interactive");
     if(!area)return;
     const openClock=area.querySelector(".clock-source[open]")?.closest("[data-item]")?.dataset.item;
@@ -450,7 +389,7 @@
     refreshArea(run,".quick-verdict");
   }
   function activateExamPart(block) {
-    if (!block || block.closest("[data-elo-sheet]") || block.getAttribute("aria-current")==="step") return;
+    if (!block || block.closest("[data-source-sheet]") || block.getAttribute("aria-current")==="step") return;
     const run=runNow();
     const {t}=question(run,run.at);
     const area=block.closest(".interactive");
@@ -460,7 +399,7 @@
       for (const option of previous.querySelectorAll("[aria-keyshortcuts]")) option.removeAttribute("aria-keyshortcuts");
     }
     block.setAttribute("aria-current","step");
-    for (const option of block.querySelectorAll("[data-shortcut]")) option.setAttribute("aria-keyshortcuts",option.dataset.shortcut);
+    for (const option of block.querySelectorAll("[data-shortcut]")) option.setAttribute("aria-keyshortcuts",[option.dataset.shortcut,option.dataset.letterShortcut].filter(Boolean).join(" "));
     stepFor(run,t).at=Number(block.dataset.item);
     save(run);
   }
@@ -489,12 +428,10 @@
       if (!event.repeat) part.querySelector(".undo-fragment").click();
       return;
     }
-    let shortcut = event.key;
-    if (C.school === "spbu" && part?.querySelector(".spbu-fragments, .insertion-line") && /^[a-d]$/i.test(shortcut)) {
-      shortcut = String("ABCD".indexOf(shortcut.toUpperCase())+1);
-    }
-    if (shortcut.length===1 && answerKeys.includes(shortcut)) {
-      const option=part?.querySelector(`button[data-shortcut="${shortcut}"]:enabled`);
+    const shortcut=event.key, letter=/^[a-z]$/i.test(shortcut);
+    if (letter || (shortcut.length===1 && answerKeys.includes(shortcut))) {
+      const selector=letter?`[data-letter-shortcut="${shortcut.toUpperCase()}"]`:`[data-shortcut="${shortcut}"]`;
+      const option=part?.querySelector(`button${selector}:enabled`);
       if (!option) return;
       event.preventDefault();
       if (event.repeat) return;
@@ -528,7 +465,7 @@
     const {t}=question(run,run.at),i=Number(el.dataset.part),part=partsFor(t,run)[i];
     if(!part || (model(t).practiceFormat && conflict(t,i)) || run.marks[t.id] || !opts(part).some(o=>o.key===key))return;
     const step=stepFor(run,t);
-    const checkTogether=C.eloSources?.checksTogether(t,run);
+    const checkTogether=C.groups?.checksTogether?.(t,run);
     if(run.mode==="practice" && (step.at!==i || (!checkTogether && step.checked[i])))return;
     if(run.mode==="exam") activateExamPart(el.closest("[data-exam-part]"));
     savePart(run,t,i,key);
@@ -598,7 +535,7 @@
       step.checked[step.at]=true;
       if(R.partIndices(t,run).every(j=>step.checked[j]))grade(run,t.id);
     }
-    if(main.querySelector("[data-elo-sheet]")){save(run);refreshArea(run,".quick-verdict");return;}
+    if(main.querySelector("[data-source-sheet]")){save(run);refreshArea(run,".quick-verdict");return;}
     if(step.at!==R.partIndices(t,run).at(-1)){moveStep(1);return;}
     if(t.mode==="self")grade(run,t.id);
     save(run);
@@ -614,14 +551,14 @@
     const run=runNow();if(!run||run.mode!=="practice"||run.finished)return;
     const {t}=question(run,run.at);
     if(t.mode!=="self" || !R.hasAnswer(run.answers[t.id]) || run.marks[t.id])return;
-    grade(run,t.id);save(run);if(C.eloSources?.refresh(run,".writing-check"))return;render();
+    grade(run,t.id);save(run);if(C.groups?.refresh?.(run,".writing-check"))return;render();
     main.querySelector(".feedback")?.scrollIntoView({block:"nearest"});
   };
   function checkReading(allowSkips){
     const run=runNow();if(!run || run.finished)return;
     const {t}=question(run,run.at);
-    if(!C.eloSources?.checksTogether(t,run) || run.marks[t.id] || !R.hasAnswer(run.answers[t.id]))return;
-    if(!allowSkips && C.eloSources.warnBeforeChecking?.(t,run))return;
+    if(!C.groups?.checksTogether?.(t,run) || run.marks[t.id] || !R.hasAnswer(run.answers[t.id]))return;
+    if(!allowSkips && C.groups?.warnBeforeChecking?.(t,run))return;
     grade(run,t.id);
     save(run);
     refreshArea(run,".quick-verdict");
@@ -636,7 +573,7 @@
     const run=runNow();if(!run||!["correct","wrong"].includes(status))return;
     const {t}=question(run,run.at);
     if(t.mode!=="self"||!run.marks[t.id]||!R.hasAnswer(run.answers[t.id]))return;
-    setMark(run,t.id,status);save(run);if(!C.eloSources?.refresh(run,".writing-check"))render();
+    setMark(run,t.id,status);save(run);if(!C.groups?.refresh?.(run,".writing-check"))render();
   };
   handlers.submit=()=>{
     const run=runNow();if(!run||run.finished)return;
@@ -668,7 +605,7 @@
     if(slot===undefined)return;
     const run=runNow();if(!run||run.finished)return;
     const {t}=question(run,run.at);if(run.marks[t.id])return;
-    if(el.matches("[data-text-answer]")) C.wordEditor?.sync(el);
+    if(el.matches("[data-text-answer]")) C.exerciseView?.syncInput?.(el);
     if(el.matches("textarea"))C.writingVolume?.update(el,t);
     if(slot==="text")run.answers[t.id]=el.value;
     else{
@@ -676,7 +613,7 @@
       values[Number(slot)]=el.value;run.answers[t.id]=values;
     }
     save(run);
-    const section=el.closest("[data-elo-task]") || main;
+    const section=el.closest(".interactive") || main;
     if(t.mode==="self")C.writingMail?.update(section,t,run.answers[t.id]);
     const check=section.querySelector('[data-do="check"],[data-do="check-answers"]');
     if(check)check.disabled=!R.hasAnswer(run.answers[t.id]);

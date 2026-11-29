@@ -1,7 +1,7 @@
 /* Questions keep their original grading records, even when they share a page. */
 (function () {
   "use strict";
-  const C = window.EloApp;
+  const C = window.OlympiadApp;
   if (C?.school !== "spbu") return;
   const {byTask, h, button, main, R, handlers} = C;
   const byId = new Map();
@@ -73,7 +73,7 @@
       return '<div class="source-player"><span>Учебная озвучка по расшифровке СПбГУ</span><audio controls preload="metadata" data-run="'+h(run.id)+'" src="'+h(C.localFile(t.audio))+'" aria-label="Запись к вопросам"></audio></div>'+
         (showText?'<details class="source-transcript"><summary>'+(run.finished?"Расшифровка аудирования":"Показать текст записи")+'</summary><div class="source-passage preserve" lang="zh-Hans">'+h(t.transcript)+'</div></details>':"");
     }
-    return '<div class="source-passage preserve" lang="zh-Hans">'+(group.kind==="gap"?C.spbuGaps(group.material,t.display):h(group.material))+'</div>';
+    return '<div class="source-passage preserve" lang="zh-Hans">'+(group.kind==="gap"?C.exerciseView.gaps(group.material,t.display):h(group.material))+'</div>';
   }
   function rowBody(t,run) {
     if (excluded(t)) {
@@ -179,7 +179,7 @@
     const q=getTask(id);
     if (q.display.gap) {
       const panel=main.querySelector(".source-passage");
-      panel.innerHTML=C.spbuGaps(q.layout.material,q.display);
+      panel.innerHTML=C.exerciseView.gaps(q.layout.material,q.display);
     }
   }
   function activate(run,i) {
@@ -277,5 +277,5 @@
     if (next) focusIndex(run,indexOf(next));
     else main.querySelector(".source-sheet .lesson-turn .primary")?.click();
   });
-  C.spbuGroups={source:id=>byId.get(id),has:id=>byId.has(id),expand,sample:(groups,size)=>C.sampleSources(groups,size,expand),page,focusIndex,restoreFocus};
+  C.groups=C.spbuGroups={source:id=>byId.get(id),has:id=>byId.has(id),expand,sample:(groups,size)=>C.sampleSources(groups,size,expand),page,focusIndex,restoreFocus};
 })();

@@ -1,7 +1,7 @@
 /* Each blank retains its own source task, saved answer and grading record. */
 (function () {
   "use strict";
-  const C = window.EloApp;
+  const C = window.OlympiadApp;
   if (C?.school !== "spbu") return;
   const {h, R, main, button, handlers} = C;
   const task = id => C.byTask.get(id).t;

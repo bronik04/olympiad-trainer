@@ -1,7 +1,7 @@
 /* A source belongs to one paper. Each answer still belongs to its original task and part. */
 (function () {
   "use strict";
-  const C=window.EloApp;
+  const C=window.OlympiadApp;
   if(C?.school!=="elo")return;
   const {h,button,main,R,handlers,sessionParts:S}=C;
   const byId=new Map();
@@ -238,5 +238,5 @@
     }
     if(action){event.preventDefault();if(!event.repeat)action.click();}
   });
-  C.eloSources={source:id=>byId.get(id),has:id=>byId.has(id),checksTogether,warnBeforeChecking,expand,page,focusIndex,refresh,restoreFocus};
+  C.groups=C.eloSources={source:id=>byId.get(id),has:id=>byId.has(id),checksTogether,warnBeforeChecking,expand,page,focusIndex,refresh,restoreFocus};
 })();

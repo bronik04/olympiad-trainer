@@ -1,6 +1,6 @@
 (function(){
   "use strict";
-  const C=window.EloApp;
+  const C=window.OlympiadApp;
   if(!C)return;
   const {button,byTask,byPaper,handlers,pages,runs,runHref}=C;
 
@@ -45,7 +45,8 @@
     const link=new URL(location.href);
     // A lesson opened from the offline archive can still be shared with a pupil.
     if(link.protocol==="file:"){
-      link.href="https://bronik04.github.io/olympiad-trainer/"+(C.school==="spbu"?"spbu.html":"");
+      const entry=C.school===C.homeSchool?"":C.olympiad.entry;
+      link.href=new URL(entry,"https://bronik04.github.io/olympiad-trainer/").href;
     }
     link.hash="/assignment/"+encodeURIComponent(token);
     const panel=el.parentElement.querySelector("[data-share-panel]"), input=panel.querySelector("input");

@@ -11,7 +11,7 @@ main:has(> .elo-home) { min-height: auto; padding-bottom: 0; }
   content: ""; flex: 0 1 25px; height: 1px; background: currentColor;
 }
 .home-heading p { margin-inline: auto; color: var(--muted); }
-.home-grades { display: inline-flex; margin-top: 22px; gap: 6px; }
+.home-grades { display: inline-flex; flex-wrap: wrap; justify-content: center; margin-top: 22px; gap: 6px; }
 .home-grades button {
   border: 1px solid #bfb7a8; background: transparent; color: var(--muted);
   border-radius: 4px; padding: 7px 16px; min-height: 44px;
@@ -54,7 +54,7 @@ main:has(> .elo-home) { min-height: auto; padding-bottom: 0; }
   .home-heading h1 { font-size: clamp(18px,4.6vw,23px); letter-spacing: .025em; }
   .home-heading p { font-size: 14px; max-width: 290px; }
   .home-grades { display: flex; justify-content: center; gap: 5px; }
-  .home-grades button { flex: 1; max-width: 64px; padding: 4px; font-weight: 650; }
+  .home-grades button { flex: 1 1 44px; max-width: 64px; padding: 4px; font-weight: 650; }
   .home-grades button span { display: block; font-size: 10px; font-weight: 400; }
   .home-band { padding: 8px 14px; }
   .home-leaves { grid-template-columns: 1fr; }

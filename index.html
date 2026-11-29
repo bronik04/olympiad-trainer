@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="ru" data-theme="light">
+<!-- Создано scripts/build_entries.py из src/entry.html -->
+<html lang="ru" data-theme="light" data-olympiad="elo">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -12,7 +13,6 @@
   <link rel="stylesheet" href="src/home.css">
   <link rel="stylesheet" href="src/archive.css">
   <link rel="stylesheet" href="src/source-sheets.css">
-  <link rel="stylesheet" href="src/elo-sources.css">
 </head>
 <body>
   <a class="skip" href="#main">К содержимому</a>
@@ -29,27 +29,34 @@
   <aside id="notice" role="status" hidden></aside>
   <footer class="rail"><span>Евразийская лингвистическая олимпиада</span><a href="#/sources">Источники и материалы</a></footer>
   <noscript>Для проверки ответов включите JavaScript в браузере.</noscript>
+  <template id="trainer-assets">
+  <link rel="stylesheet" href="src/elo-sources.css">
+  <script src="data/bank.js"></script>
+  <script src="olympiads/elo/archive-adapter.js"></script>
+  <script src="src/app.js"></script>
+  <script src="src/visual-practice.js"></script>
+  <script src="src/practice-formats.js"></script>
+  <script src="src/catalog.js"></script>
+  <script src="src/assignments.js"></script>
+  <script src="src/archive.js"></script>
+  <script src="src/writing-mail.js"></script>
+  <script src="src/writing-volume.js"></script>
+  <script src="data/elo-numbers-strokes.js"></script>
+  <script src="data/elo-vocabulary.js"></script>
+  <script src="data/elo-listening.js"></script>
+  <script src="data/elo-reading.js"></script>
+  <script src="data/elo-phonetics.js"></script>
+  <script src="data/elo-explanations.js"></script>
+  <script src="src/solution-notes.js"></script>
+  <script src="src/session-feedback.js"></script>
+  <script src="src/session.js"></script>
+  <script src="src/comparison.js"></script>
+  <script src="src/elo-sources.js"></script>
+  <script src="olympiads/elo/runtime.js"></script>
+  </template>
   <script src="data/olympiads.js" defer></script>
-  <script src="data/bank.js" defer></script>
   <script src="src/logic.js" defer></script>
-  <script src="src/app.js" defer></script>
-  <script src="src/visual-practice.js" defer></script>
-  <script src="src/practice-formats.js" defer></script>
+  <script src="src/entry.js" defer></script>
   <script src="src/home.js" defer></script>
-  <script src="src/catalog.js" defer></script>
-  <script src="src/assignments.js" defer></script>
-  <script src="src/archive.js" defer></script>
-  <script src="src/writing-mail.js" defer></script>
-  <script src="src/writing-volume.js" defer></script>
-  <script src="data/elo-numbers-strokes.js" defer></script>
-  <script src="data/elo-vocabulary.js" defer></script>
-  <script src="data/elo-listening.js" defer></script>
-  <script src="data/elo-reading.js" defer></script>
-  <script src="data/elo-phonetics.js" defer></script>
-  <script src="data/elo-explanations.js" defer></script>
-  <script src="src/solution-notes.js" defer></script>
-  <script src="src/session.js" defer></script>
-  <script src="src/elo-sources.js" defer></script>
-  <script src="src/comparison.js" defer></script>
 </body>
 </html>

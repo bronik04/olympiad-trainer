@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const C = window.EloApp;
+  const C = window.OlympiadApp;
   if (!C || C.school !== "spbu") return;
   const {h, R, linkFile, gradeName} = C;
   const archiveURL = "https://sch-olymp.spbu.ru/";
@@ -14,7 +14,7 @@
   };
   // Substitute only the blank glyphs. The surrounding punctuation and the
   // complete Chinese sentence stay intact across desktop and mobile layouts.
-  C.spbuGaps = (text, view) => {
+  function gaps(text, view) {
     const numbered = view.gap && /[（(]\s*\d+\s*[）)]/u.test(text);
     const pattern = numbered ? /[（(]\s*(\d+)\s*[）)](?:[ \t]*[_＿]+)?/gu : window.SpbuExercises.gapPattern;
     let from = 0, result = "", index = 0;
@@ -25,29 +25,32 @@
       from = match.index + match[0].length; index++;
     }
     return result+h(text.slice(from));
-  };
-  C.spbuStem = (t, fallback) => {
+  }
+  function stem(t, fallback) {
     const v = t.display;
+    if (!v) return;
     if (v.words) return '<ul class="spbu-words" aria-label="Части предложения">'+v.words.map(s=>'<li lang="zh-Hans">'+h(s)+'</li>').join("")+'</ul>';
     if (v.word) return '<dl class="spbu-ingredients"><div><dt>Слово</dt><dd lang="zh-Hans">'+h(v.word)+'</dd></div><div><dt>Конструкция</dt><dd lang="zh-Hans">'+h(v.construction)+'</dd></div></dl>';
     if (v.lines) return '<ol class="spbu-lines" aria-label="Части предложения">'+v.stem.split("\n").map(line=>'<li><b>'+h(line.slice(0,1))+'</b><span lang="zh-Hans">'+h(line.slice(1).trim())+'</span></li>').join("")+'</ol>';
     if (!v.stem || v.questionFirst) return "";
     if (v.focus) return '<p class="spbu-sentence" lang="zh-Hans">'+v.stem.split(v.focus).map(h).join('<mark>'+h(v.focus)+'</mark>')+'</p>';
-    if (v.stem.search(window.SpbuExercises.gapPattern) >= 0) return '<div class="spbu-sentence preserve">'+C.spbuGaps(v.stem,v)+'</div>';
+    if (v.stem.search(window.SpbuExercises.gapPattern) >= 0) return '<div class="spbu-sentence preserve">'+gaps(v.stem,v)+'</div>';
     return fallback(v.stem);
-  };
-  C.spbuFragments = (t, i, value, locked, solutions, active) => {
+  }
+  function fragments(t, i, value, locked, solutions, active) {
+    if (!t.display?.errorSegments) return;
     const part = t.layout.parts[i], segments = t.display.errorSegments;
     const sentence = part.fragments.map((word,j)=>{
       const key = String(j+1), letter = String.fromCharCode(65+j);
       const chosen = value === key;
       const style = solutions.includes(key) ? " right" : chosen ? solutions.length ? " mistaken" : " chosen" : "";
-      const shortcut = locked ? " disabled" : ' data-shortcut="'+key+'"'+(active?' aria-keyshortcuts="'+key+' '+letter+'"':"");
+      const shortcut = locked ? " disabled" : ' data-shortcut="'+key+'" data-letter-shortcut="'+letter+'"'+(active?' aria-keyshortcuts="'+key+' '+letter+'"':"");
       return h(segments[j].slice(0,-word.length))+'<button type="button" class="answer-option spbu-fragment'+style+'" data-do="choose" data-part="'+i+'" data-value="'+key+'" aria-label="Фрагмент '+letter+' · '+h(word)+'" aria-pressed="'+chosen+'"'+shortcut+'><span class="spbu-letter" lang="en">'+letter+'</span><span lang="zh-Hans">'+h(word)+'</span></button>';
     }).join("")+h(segments.at(-1));
     return '<div class="choices spbu-sentence spbu-fragments" lang="zh-Hans" role="group" aria-label="Фрагменты предложения">'+sentence+'</div>';
-  };
-  C.spbuQuestion = ({t, p, run, review, route, mode, source, navigation, interactive, finish}) => {
+  }
+  function question({t, p, run, review, route, mode, source, navigation, interactive, finish}) {
+    if (!t.display) return;
     const insertion = t.layout.parts[0]?.insertion;
     const heading = insertion ? 'Куда вставить <span lang="zh-Hans">'+h(insertion.word)+'</span>?' : h(t.layout.instruction);
     const stage = p.stage === "Заключительный" ? "Финал" : "Отбор";
@@ -72,5 +75,6 @@
       ${t.display.requirement ? '<p class="spbu-required">'+h(t.display.requirement)+'</p>' : ""}
       ${source ? '<div class="lesson-material">'+source+'</div>' : ""}${pieces}${item}
       ${selfHint}<div class="interactive">${interactive}</div></article>${finish ? '<div class="lesson-foot">'+finish+'</div>' : ""}</div></div></section>`;
-  };
+  }
+  C.exerciseView={gaps,stem,fragments,question};
 })();

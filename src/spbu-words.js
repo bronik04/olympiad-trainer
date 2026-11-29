@@ -1,11 +1,11 @@
 /* A word bank edits the same text answer that the learner can type and review. */
 (function () {
   "use strict";
-  const C = window.EloApp;
+  const C = window.OlympiadApp;
   if (!C || C.school !== "spbu") return;
   const {h} = C;
   const blank = window.SpbuExercises.gapPattern;
-  const words = view => view.wordBank || view.words || view.sequence;
+  const words = view => view?.wordBank || view?.words || view?.sequence;
   function tokens(view) {
     if(view.sequence) return view.sequence;
     return words(view).map(label => {
@@ -33,6 +33,7 @@
     return options.find(o=>o.alias && o.alias===raw?.toUpperCase())?.text || raw || "";
   }
   function render(t, value, locked) {
+    if (!words(t.display)?.length) return;
     const v=t.display, options=tokens(v), stem=v.sequence?"":v.stem, matches=[...stem.matchAll(blank)];
     const slots=readSlots(value,options,matches.length);
     let pos=0;
@@ -94,5 +95,5 @@
     input.dispatchEvent(new Event("input",{bubbles:true}));
     if(next!==undefined)sync(input,next);
   };
-  C.wordEditor={render,sync};
+  Object.assign(C.exerciseView,{wordBank:render,syncInput:sync});
 })();

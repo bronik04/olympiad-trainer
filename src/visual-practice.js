@@ -1,6 +1,6 @@
 (function(){
   "use strict";
-  const C=window.EloApp;
+  const C=window.OlympiadApp;
   if(!C)return;
   const {h}=C;
   const descriptions={

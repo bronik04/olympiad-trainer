@@ -40,6 +40,7 @@
     const title = row.title, choices = !!row.options?.length, self = row.origin === "self";
     const view = {heading:headings[title] || title, stem:row.prompt === title ? "" : row.prompt,
       material:row.context || "", materialTitle:"Текст для чтения", hint:"", label:"Ваш ответ"};
+    if (row.audio && row.transcript) view.audioNote="Синтез речи по официальной расшифровке СПбГУ.";
     const context = view.material;
     if (row.origin === "disputed" || row.origin === "unavailable") {
       view.heading = row.origin === "disputed" ? "В этом пункте расходятся данные бланка" : "Для этого пункта нет аудиозаписи";

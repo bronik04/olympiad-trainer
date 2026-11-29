@@ -1,18 +1,17 @@
 /* Prepare a draft in the student's mail app. The site keeps the response local. */
 (function () {
   "use strict";
-  const C=window.EloApp;
+  const C=window.OlympiadApp;
   if(!C)return;
   const recipient="bronik004@yandex.ru";
 
   function draft(task,value){
     const {p}=C.byTask.get(task.id);
-    const school=C.school==="spbu"?"СПбГУ":"ЕЛО";
-    const subject=school+" · "+C.R.year(p.year)+" · письменная работа № "+task.number;
+    const subject=C.olympiad.short+" · "+C.R.year(p.year)+" · письменная работа № "+task.number;
     const response=Array.isArray(value)
       ? value.flatMap((part,i)=>C.R.hasAnswer(part)?[C.labelFor(task,i)+". "+part]:[]).join("\n\n")
       : String(value || "");
-    const body=[C.stamp(p)+" · "+p.variant,"Задание № "+task.number+" · "+task.topic,"",response].join("\n");
+    const body=[C.title(p),"Задание № "+task.number+" · "+task.topic,"",response].join("\n");
     const query=new URLSearchParams({subject,body:body.replace(/\r\n?|\n/g,"\r\n")});
     return {body,href:"mailto:"+recipient+"?"+query.toString().replace(/\+/g,"%20")};
   }

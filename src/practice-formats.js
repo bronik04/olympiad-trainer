@@ -1,6 +1,6 @@
 (function(){
   "use strict";
-  const C=window.EloApp;
+  const C=window.OlympiadApp;
   if (!C) return;
   const {h,button}=C;
   const names={gap:"Слово в пропуске",tone:"Тоны по слогам",order:"Сборка фразы"};

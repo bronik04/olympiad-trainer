@@ -1,6 +1,6 @@
 (function(){
   "use strict";
-  const C=window.EloApp;if(!C)return;
+  const C=window.OlympiadApp;if(!C)return;
   const {R,papers,byPaper,byTask,years,h,button,field,taskCount,paperCount,gradeName,linkFile,filters,pages,handlers,runs,save,start,render,runHref}=C;
   const allItems=[...byTask.values()];
   const formatSkills={pairs:"Антонимы",clock:"Обозначение времени",radical:"Графемы и ключи",
@@ -14,12 +14,12 @@
   }
   const cat=t=>t.category || (t.layout.practiceFormat==="tone"?"Фонетика":R.category(t.topic));
   const ordered=list=>[...new Set(list)].filter(Boolean).sort((a,b)=>a.localeCompare(b,"ru",{numeric:true}));
-  const stamp=p=>`${R.year(p.year)} · ${gradeName(p.grade)} · ${p.stage.toLowerCase()} этап`;
+  const stamp=p=>`${R.year(p.year)} · ${gradeName(p.grade)} · ${p.stage}`;
   const title=p=>`${stamp(p)} · ${p.variant || "Комплект"}`;
   const sortRuns=()=>[...runs.values()].sort((a,b)=>b.updated-a.updated);
   const listForm=f=>[
     field("Класс","grade",C.grades.map(n=>[n,n+" класс"]),f.grade,"Все классы"),
-    field("Этап","stage",["Отборочный","Заключительный"],f.stage,"Оба этапа"),
+    field("Этап","stage",C.olympiad.stages.map(s=>s.label),f.stage,"Все этапы"),
     field("Учебный год","year",years.map(y=>[y,R.year(y)]),f.year,"Все годы")
   ].join("");
   handlers.exam=id=>{
@@ -83,7 +83,7 @@
     const unavailable=groups.some(group=>!group.items.length);
     const selected=roundSelection(f.topics,groups), round=prepare(groups);
     const categories=ordered([...byTopic.keys(),...f.topics.keys()]);
-    return `<section class="page-title"><h1>Практика по темам</h1><p>Отметьте одну или несколько тем. Кнопка «Виды» позволяет выбрать задания внутри каждой темы.</p></section>${resumeCard()}<div class="practice-layout"><section class="topic-panel"><h2>Темы раунда</h2><details class="practice-refine" ${f.showFilters?"open":""}><summary>${h([f.grade?f.grade+" класс":"Все классы",f.stage,f.year?R.year(f.year):""].filter(Boolean).join(" · "))} · Фильтры</summary><div class="filters">${listForm(f)}</div>
+    return `<section class="page-title"><h1>Практика по темам</h1><p>Отметьте одну или несколько тем. Кнопка «Виды» позволяет выбрать задания внутри каждой темы.</p></section>${C.resumeCard()}<div class="practice-layout"><section class="topic-panel"><h2>Темы раунда</h2><details class="practice-refine" ${f.showFilters?"open":""}><summary>${h([f.grade?f.grade+" класс":"Все классы",f.stage,f.year?R.year(f.year):""].filter(Boolean).join(" · "))} · Фильтры</summary><div class="filters">${listForm(f)}</div>
       ${incomplete ? field("Материалы для аудирования","incomplete",[["no","Только с записью или текстом"],["yes","Включая задания без записи"]],f.incomplete||"no",null):""}
       </details><div class="practice-topics"><button type="button" class="all-topics" data-do="category" data-value="" aria-pressed="${!f.topics.size}"><span>Все темы</span><small>${total}</small></button>
       ${categories.map(topic=>topicRow(topic,byTopic.get(topic)||[],f)).join("")}</div></section>
@@ -160,19 +160,19 @@
     const key=JSON.stringify([size,f.grade,f.stage,f.year,f.incomplete,f.format,[...f.topics].map(([topic,set])=>[topic,[...set]])]);
     if(prepared?.key===key)return prepared;
     if(groups.some(group=>!group.items.length))return prepared=null;
-    const sources=C.spbuGroups || C.eloSources;
-    const batch=sources && groups.some(g=>g.items.some(({t})=>sources.expand([t.id]).length>1))
+    const sources=C.groups;
+    const batch=sources?.expand && groups.some(g=>g.items.some(({t})=>sources.expand([t.id]).length>1))
       ? sampleSources(groups,size,sources.expand)
       : groups.length===1?R.sample(groups[0].items,size):R.mixedSample(groups.map(group=>group.items),size);
-    const selected=batch.map(({t})=>t.id), ids=sources?sources.expand(selected):selected;
+    const selected=batch.map(({t})=>t.id), ids=sources?.expand?.(selected) ?? selected;
     const topics=[...f.topics].map(([topic,kinds])=>kinds.size?topic+" ("+[...kinds].join(", ")+")":topic).join(" · ");
     const title=[topics,C.practiceFormats.names[f.format]].filter(Boolean).join(" · ") || "Все темы";
     return prepared={key,ids,title,mode:"practice"};
   }
   function volume(ids) {
-    const sources=C.spbuGroups || C.eloSources, texts=new Set(), audio=new Set();
+    const sources=C.groups, texts=new Set(), audio=new Set();
     for(const id of ids) {
-      const group=sources?.source(id);
+      const group=sources?.source?.(id);
       if(group?.kind==="audio")audio.add(group);
       else if(["reading","gap","cloze","poem","transcript"].includes(group?.kind))texts.add(group);
     }
@@ -190,30 +190,6 @@
     prepared=null;
   };
   C.preparedRound=()=>prepare(practicePool().groups);
-  function resumeCard(school=C.school) {
-    let run, detail="Открыть →", entry="";
-    if(school===C.school){
-      run=sortRuns().find(r=>!r.finished);
-      if(run){
-        const {answered,total}=R.responseSummary(run,byTask);
-        detail="Отвечено "+answered+" из "+total+" →";
-      }
-    } else {
-      entry=school==="spbu"?"spbu.html":"index.html";
-      try {
-        for(let i=0;i<localStorage.length;i++){
-          const key=localStorage.key(i);
-          if(!key?.startsWith(school+"-trainer:run:v1:"))continue;
-          let other;
-          try{other=JSON.parse(localStorage.getItem(key));}catch{continue;}
-          if(other?.id && other.ids?.length && !other.finished && (!run || other.updated>run.updated))run=other;
-        }
-      }catch{/* The other school's local history may be unavailable. */}
-    }
-    if(!run)return "";
-    return `<a class="resume-round" data-resume-run href="${entry+runHref(run.id)}"><span><strong>Продолжить ${run.mode==="exam"?"вариант":"тренировку"}</strong><small>${h(run.title)}</small></span><span>${detail}</span></a>`;
-  }
-  C.resumeCard=resumeCard;
   function runRow(run){
     
     const counts=R.responseSummary(run,byTask);
@@ -236,20 +212,46 @@
     const plan=R.responseHistory(runs.values(),byTask).blanks;
     start("practice","Пропущенные пункты",plan.ids,null,plan.partScope);
   };
-  const videos=[
-    ["2025/26 · Отборочный этап · 9 и 10–11 классы","https://disk.yandex.ru/i/ZDL09ZW69j4bkw"],
-    ["2025/26 · Заключительный этап · 9 и 10–11 классы","https://disk.yandex.ru/i/VTiSzg-tKmCQ5Q"],
-    ["2025/26 · Заключительный этап · 7–8 классы","https://disk.yandex.ru/i/SMKygfYLcPoxug"],
-    ["2024/25 · Заключительный этап · 10–11 классы","https://disk.yandex.ru/i/VZ-ejMDrP1bYFw"]];
-  pages.sources=()=>{
-    const f=filters.sources, names=Object.keys(C.files);
-    return `<section class="page-title"><h1>Источники и материалы</h1><p>${window.ELO_BANK.siteOnly ? "Задания и записи для аудирования взяты из материалов ЕЛО по китайскому языку." : "Оригинальные бланки, ответы, критерии и аудиозаписи из архива ЕЛО по китайскому языку."}</p></section><div class="sources-intro"><div><h2>Архив организаторов</h2><p><a href="https://elo.linguanet.ru/" target="_blank" rel="noopener">Сайт ЕЛО МГЛУ</a> · <a href="https://disk.yandex.ru/d/w2EN19ckpMFUZw" target="_blank" rel="noopener">Архив МГЛУ</a> · <a href="https://olimpiada.ru/activity/5003/tasks" target="_blank" rel="noopener">Олимпиада.ру</a></p></div><details><summary>Видеоразборы МГЛУ</summary><ul>${videos.map(([name,url])=>`<li><a href="${url}" target="_blank" rel="noopener">${h(name)}</a></li>`).join("")}</ul></details></div>
-    <p class="source-credit">Контуры иероглифов — Hanzi Writer Data, Make Me a Hanzi и Arphic Technology. <a href="assets/components/ARPHICPL.txt">Лицензия Arphic Public License</a>.</p>${window.ELO_BANK.siteOnly ? "" : `<h2>Материалы по годам</h2><div class="filters">${listForm(f)}</div>${years.map(y=>{
-      const paths=names.filter(path=>{const [year,stage,grade]=path.split("/");return year===y&&R.matches({year,stage:stage.split(" ")[0],grade:grade.split(" ")[0]},f);});
-      if(!paths.length)return "";
-      const groups=ordered(paths.map(s=>s.split("/").slice(1,-1).join(" / ")));
-      return `<details class="season"><summary><strong>${R.year(y)}</strong><span>${R.numeral(paths.length,["файл","файла","файлов"])}</span></summary>${groups.map(group=>`<h3>${h(group)}</h3><ul class="source-list">${paths.filter(s=>s.split("/").slice(1,-1).join(" / ")===group).map(s=>`<li>${linkFile(s)}</li>`).join("")}</ul>`).join("")}</details>`;
-    }).join("")||'<p class="empty">Для выбранных условий в архиве нет файлов.</p>'}`}`;
-  };
-  Object.assign(C,{cat,skill,stamp,title,sortRuns,runRow});
+  function sourceFileList() {
+    if (C.bank.siteOnly) return "";
+    const f = filters.sources;
+    const other = new Set(Object.keys(C.files));
+    const byYear = new Map(years.map(year => [year, new Set()]));
+    for (const paper of papers) {
+      const paths = new Set([
+        ...(paper.sources || []), paper.source, paper.keySource, paper.gradingSource,
+        ...paper.tasks.flatMap(t => [t.source, t.keySource, t.criteriaSource, t.audio])
+      ]);
+      const matches = R.matches(paper, f);
+      for (const path of paths) {
+        if (!path || !C.localFile(path)) continue;
+        other.delete(path);
+        if (matches) byYear.get(paper.year).add(path);
+      }
+    }
+    function fileLinks(paths) {
+      return '<ul class="source-list">' + paths.map(path => '<li>'+linkFile(path)+'</li>').join("") + '</ul>';
+    }
+    const sections = [];
+    for (const [year,paths] of byYear) {
+      if (!paths.size) continue;
+      const groups = new Map();
+      for (const path of ordered([...paths])) {
+        const folders = path.split("/").slice(0,-1);
+        if (folders[0] === year) folders.shift();
+        const group = folders.join(" / ");
+        if (!groups.has(group)) groups.set(group,[]);
+        groups.get(group).push(path);
+      }
+      const files = [...groups].map(([group,groupPaths]) => (group ? '<h3>'+h(group)+'</h3>' : '') + fileLinks(groupPaths)).join("");
+      sections.push(`<details class="season"><summary><strong>${h(R.year(year))}</strong><span>${R.numeral(paths.size,["файл","файла","файлов"])}</span></summary>${files}</details>`);
+    }
+    if (other.size && !f.grade && !f.stage && !f.year) {
+      sections.push('<details class="season"><summary><strong>Другие материалы</strong></summary>'+fileLinks(ordered([...other]))+'</details>');
+    }
+    return '<h2>Материалы по годам</h2><div class="filters">'+listForm(f)+'</div>'+
+      (sections.join("") || '<p class="empty">Для выбранных условий в архиве нет файлов.</p>');
+  }
+  pages.sources=()=>`<section class="page-title"><h1>Источники и материалы</h1><p>${h(C.olympiad.name)} · Китайский язык</p></section>${sourceFileList()}`;
+  Object.assign(C,{cat,skill,stamp,title,sortRuns,runRow,sourceFileList});
 })();

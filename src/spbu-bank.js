@@ -52,5 +52,5 @@
   for (const paper of papers) for (const row of paper.tasks) {
     if (row.audio) files[row.audio] = row.audio;
   }
-  window.ELO_BANK = {school:"spbu", papers, files, siteOnly:bank.siteOnly};
+  window.OLYMPIAD_BANK = window.ELO_BANK = {school:"spbu", papers, files, siteOnly:bank.siteOnly};
 })();

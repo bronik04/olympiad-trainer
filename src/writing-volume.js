@@ -1,14 +1,7 @@
 (function () {
   "use strict";
-  const C = window.EloApp;
+  const C = window.OlympiadApp;
   if (!C) return;
-
-  // The two 2020/21 finals state the target in criterion B of the answer key.
-  // Their prompts only give the zero-score and truncation thresholds.
-  const rubricTargets = new Set([
-    "elo-2020-final-10-11-1-writing-writing",
-    "elo-2020-final-10-11-2-writing-writing"
-  ]);
 
   function bounds(text) {
     const pair = text.match(/(?:не менее|от) (\d+) (?:и не более|до) (\d+) иероглиф/iu);
@@ -32,7 +25,7 @@
     // or general grading criteria for numbers that might belong to other tasks.
     const words = t.display ? [t.prompt,t.display.hint] : [layout.lengthHint,layout.instruction || t.prompt];
     const instruction = words.filter(Boolean).join(" ").replace(/\s+/gu," ");
-    const rule = rubricTargets.has(t.id) ? {min:250,max:300} : bounds(instruction);
+    const rule = layout.writingVolume || bounds(instruction);
     if (!rule) return null;
     const multiple = layout.parts?.length > 1;
     if (multiple && !/кажд[а-яё]*/iu.test(instruction)) return null;

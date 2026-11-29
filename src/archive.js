@@ -1,15 +1,16 @@
 (function () {
   "use strict";
-  const C = window.EloApp;
+  const C = window.OlympiadApp;
   if (!C) return;
   const {R, papers, years, filters, h, field, button, paperCount, taskCount, gradeName} = C;
-  const stages = ["Заключительный", "Отборочный"];
-  const stageKeys = ["final", "qualifying"];
+  const stages = C.olympiad.stages;
 
   function writeArchiveLink() {
     const {grade, year, stage} = filters.archive;
-    const stageKey = stageKeys[stages.indexOf(stage)];
-    const hash = "#/archive/grade/" + (grade || "all") + "/" + (year || "latest") + (stageKey ? "/" + stageKey : "");
+    const stageKey = stages.find(s => s.label === stage)?.id;
+    const segments = ["archive", "grade", grade || "all", year || "latest"];
+    if (stageKey) segments.push(stageKey);
+    const hash = "#/" + segments.map(encodeURIComponent).join("/");
     if (location.hash !== hash) history.replaceState(history.state, "", hash);
   }
   C.writeArchiveLink = writeArchiveLink;
@@ -39,10 +40,11 @@
     ) || candidates[0];
     const {paper, task} = example;
     const stem = task.layout.parts?.[0]?.stem || "";
-    const origin = paper.stage === "Заключительный" ? "финала" : "отбора";
+    const origins = new Map([["Заключительный","финала"], ["Отборочный","отбора"]]);
+    const caption = origins.has(paper.stage) ? "Пример из " + origins.get(paper.stage) : "Пример задания · " + paper.stage + " ·";
     return `<aside class="archive-sample">
       ${/^\p{Script=Han}$/u.test(stem) ? `<span class="archive-glyph" lang="zh-Hans">${h(stem)}</span>` : ""}
-      <div><small>Пример из ${origin} ${h(R.year(paper.year))} · № ${h(task.number)}</small><h3>${h(task.layout.instruction)}</h3></div>
+      <div><small>${h(caption)} ${h(R.year(paper.year))} · № ${h(task.number)}</small><h3>${h(task.layout.instruction)}</h3></div>
       ${button("sample","Попробовать","text-link",task.id)}
     </aside>`;
   }
@@ -52,7 +54,7 @@
     if (scope === "grade") {
       f.grade = C.grades.includes(grade) ? grade : "";
       f.year = years.includes(year) ? year : "";
-      f.stage = stages[stageKeys.indexOf(C.path()[4])] || "";
+      f.stage = stages.find(s => s.id === C.path()[4])?.label || "";
     }
     const byYear = new Map();
     for (const paper of papers) {
@@ -75,21 +77,21 @@
         aria-pressed="${y === f.year}" aria-label="${h(R.year(y) + ", " + paperCount(count))}">
         <span>${h(R.year(y))}</span><small>${count}</small></button>`;
     }).join("");
-    const sections = stages.map(stage => {
-      const list = group.filter(p => p.stage === stage);
-      return list.length ? `<section class="archive-stage"><h3>${stage} этап</h3><div class="archive-papers">
+    const sections = stages.map(({label}) => {
+      const list = group.filter(p => p.stage === label);
+      return list.length ? `<section class="archive-stage"><h3>${h(label)}</h3><div class="archive-papers">
         ${list.map(p => paperRow(p, drafts.some(run => run.paperId === p.id), !f.grade)).join("")}
       </div></section>` : "";
     }).join("");
     return `<div class="annual-archive">
-      <header class="archive-header"><div><p>Китайский язык · ${C.school === "spbu" ? "СПбГУ" : "ЕЛО"}</p><h1>Архив по годам</h1></div>
+      <header class="archive-header"><div><p>Китайский язык · ${h(C.olympiad.short)}</p><h1>Архив по годам</h1></div>
         ${field("Класс","grade",C.grades.map(n => [n, n+" класс"]),f.grade,"Все классы")}
       </header>
       <div class="archive-layout"><nav class="archive-years" aria-label="Учебный год">
         <h2>Учебный год</h2><div class="archive-year-list">${seasons}</div>
       </nav><div class="archive-content">
         <div class="archive-season-heading"><div>${f.year ? `<h2>${h(R.year(f.year))}</h2><span>${paperCount(group.length)}</span>` : ""}</div>
-          ${field("Этап","stage",stages,f.stage,"Оба этапа")}
+          ${field("Этап","stage",stages.map(s => s.label),f.stage,"Все этапы")}
         </div>
         ${group.length ? sections + sampleCard(group) : '<p class="empty">Для выбранных условий нет вариантов.</p>'}
         ${previous ? `<a class="archive-resume" href="${C.runHref(previous.id)}">Продолжить попытку · ${h(previous.title)}</a>` : ""}
