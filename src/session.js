@@ -85,8 +85,8 @@
     const guided=run.mode==="practice" && m.practiceFormat==="reading";
     if(includeSource && materialText){
       const gapText=t.display?.gap ? C.exerciseView?.gaps?.(materialText,t.display) : undefined;
-      const passage=gapText ?? (guided && !review?V.passage(materialText,currentQuotes(t,run)):h(materialText));
-      sections.push(`<details class="reading-source" open><summary>${h(m.materialTitle || (sharedList?"Все пункты задания":t.audioAlternative?"Текст аудиозаписи":/чтен|текст/i.test(t.topic+" "+m.instruction)?"Текст задания":"Материал задания"))}</summary><div class="reading-text preserve"${guided?' data-guided-passage lang="zh-Hans"':""}>${passage}</div></details>`);
+      const passage=gapText ?? (guided && !review?V.passage(materialText,currentQuotes(t,run)):V.taskText(materialText));
+      sections.push(`<details class="reading-source" open><summary>${h(m.materialTitle || (sharedList?"Все пункты задания":t.audioAlternative?"Текст аудиозаписи":/чтен|текст/i.test(t.topic+" "+m.instruction)?"Текст задания":"Материал задания"))}</summary><div class="reading-text preserve"${guided?' data-guided-passage':""}>${passage}</div></details>`);
     }
     if((m.useOriginal && !(run.mode==="practice" && m.parts?.every(p=>p.pairContext))) || (t.mode==="self" && (t.images?.length || t.image))) {
       const scans=images(t.images||t.image,(t.display?.imageTitle || "Фрагмент бланка")+" · задание "+t.number);
@@ -102,13 +102,13 @@
     if(chars.length<=4 && chars.every(c=>/\p{Script=Han}/u.test(c))){
       return `<div class="han-stem" lang="zh-Hans" aria-label="${h(text)}">${chars.map(c=>`<span aria-hidden="true">${h(c)}</span>`).join("")}</div>`;
     }
-    return `<div class="part-stem preserve">${h(text)}</div>`;
+    return `<div class="part-stem preserve">${V.taskText(text)}</div>`;
   }
   function exerciseStem(t,part,value,locked) {
     const bank=part?.textInput ? C.exerciseView?.wordBank?.(t,value,locked) : undefined;
     if(bank!=null)return bank;
     if(part?.insertion)return "";
-    return C.exerciseView?.stem?.(t,stem,part) ?? stem(part ? part.stem : model(t).stem);
+    return C.exerciseView?.stem?.(t,stem,part,locked) ?? stem(part ? part.stem : model(t).stem);
   }
   function insertionControls(t,i,value,locked,reveal,active) {
     const {word,segments,keys,labels}=model(t).parts[i].insertion;
@@ -140,12 +140,12 @@
     if (part.textInput) {
       const checkLabel=t.parts?.[i]?.inputKind==="correction"?"Проверка":"Проверить";
       const check=canCommit?button("commit-part",checkLabel,"primary","",value.trim()?"":"disabled"):"";
-      return `<div class="spbu-entry"><label class="manual-response">${h(t.display?.label || "Ваш ответ")}<input type="text"${t.display?.numeric?' inputmode="numeric"':""} data-response="${i}" data-text-answer value="${h(value)}" autocomplete="off" spellcheck="false" ${locked?"readonly":""}></label>${check}</div>`;
+      return `<div class="spbu-entry"><label class="manual-response">${h(t.display?.label || "Ваш ответ")}<input type="text"${t.display?.numeric?' inputmode="numeric"':""} data-answer-task="${h(t.id)}" data-response="${i}" data-text-answer value="${h(value)}" autocomplete="off" spellcheck="false" ${locked?"readonly":""}></label>${check}</div>`;
     }
     if(part.insertion) return insertionControls(t,i,value,locked,reveal,active);
     const options=opts(part);
     if(!options.length){
-      return `<label class="manual-response">Номер ответа<input type="text" inputmode="numeric" data-response="${i}" value="${h(value)}" ${locked?"readonly":""}></label>`;
+      return `<label class="manual-response">Номер ответа<input type="text" inputmode="numeric" data-answer-task="${h(t.id)}" data-response="${i}" value="${h(value)}" ${locked?"readonly":""}></label>`;
     }
     const keys = reveal && !conflict(t,i) ? expected(t,i) : [];
     const compact = options.every(o=>[...o.text].length<=4);
@@ -158,13 +158,13 @@
       const style=good?" right":reveal&&picked&&!conflict(t,i)?" mistaken":picked?" chosen":"";
       const text=count===options.length?o.text:o.key+") "+o.text;
       const hotkey=shortcut ? ` data-shortcut="${shortcut}"${active && !locked?` aria-keyshortcuts="${shortcut}"`:""}` : "";
-      return `<button type="button" class="answer-option${style}" data-do="choose" data-value="${h(o.key)}" data-part="${i}" aria-pressed="${picked}"${hotkey} ${locked?"disabled":""}>${shortcut?`<kbd aria-hidden="true">${shortcut}</kbd>`:""}<span>${V.option(format,text)}</span></button>`;
+      return `<button type="button" class="answer-option${style}" data-do="choose" data-value="${h(o.key)}" data-part="${i}" aria-pressed="${picked}"${hotkey} ${locked?"disabled":""}>${shortcut?`<kbd aria-hidden="true">${shortcut}</kbd>`:""}${V.option(format,text)}</button>`;
     }).join("")}</div>`;
   }
   function writing(t,i,value,locked) {
     const label=i===null?"Ваш ответ":"Ответ "+labelFor(t,i);
     const slot=i===null?"text":i, rule=C.writingVolume?.ruleFor(t,i), id=`writing-volume-${t.id}-${slot}`;
-    return `<label class="written-response"><span>${h(label)}</span><textarea data-response="${slot}" rows="${i===null?5:2}"${rule?` aria-describedby="${h(id)}"`:""} ${locked?"readonly":""}>${h(value)}</textarea></label>`+
+    return `<label class="written-response"><span>${h(label)}</span><textarea data-answer-task="${h(t.id)}" data-response="${slot}" rows="${i===null?5:2}"${rule?` aria-describedby="${h(id)}"`:""} ${locked?"readonly":""}>${h(value)}</textarea></label>`+
       (rule?C.writingVolume.render(id,rule,value):"");
   }
   function sequence(run,t,indices,step) {
@@ -227,7 +227,7 @@
         if(!partChecked)actions+=button("skip-part",ungraded?"Отметить как просмотренный":"Пропустить пункт","plain");
         if(partChecked && format && !ungraded && value && !expected(t,j).includes(value))actions+=button("retry-part","Попробовать снова","plain");
       }
-      return `<section class="answer-block" data-item="${j}"${examGroup}>${(paged && !grouped) || t.origin?"":`<h3 class="part-label">Пункт ${h(labelFor(t,j))}</h3>`}${prompt}${response}${reveal || (ungraded && !grouped && !exam)?verdict(t,j,value,format):""}${reveal && !conflict(t,j)?C.solutionNote(t,j,value):""}${keyNote}${original}${actions?'<div class="elo-part-actions">'+actions+'</div>':""}</section>`;
+      return `<section class="answer-block" data-item="${j}"${examGroup}>${(paged && !grouped) || t.origin?"":`<h3 class="part-label">Пункт ${h(labelFor(t,j))}</h3>`}${prompt}${response}${reveal || (ungraded && !grouped && !exam)?verdict(t,j,value,format,run):""}${reveal && !conflict(t,j)?C.solutionNote(t,j,value):""}${keyNote}${original}${actions?'<div class="elo-part-actions">'+actions+'</div>':""}</section>`;
     }).join("");
     let body = blocks;
     if(!parts.length) {
@@ -295,7 +295,7 @@
     const hints={tone:"Выберите тон каждого слога цифрами 0–4. Нажмите на иероглиф, чтобы изменить тон.",order:"Выбирайте фрагменты по порядку. Нажатие на фрагмент в собранной фразе убирает его.",gap:"Выберите слово и прочитайте предложение. До проверки слово можно заменить."};
     const shortcutHint=(visual?.hint || hints[format] || "Клавиша на кнопке выбирает ответ.")+' <kbd>Пробел</kbd> или <kbd>Enter</kbd> — '+(format?"проверить и продолжить.":"дальше.");
     return `<div class="lesson"><div class="lesson-top"><div><a href="${route}">${review?"К результатам":run.mode==="exam"?"К вариантам":"К темам"}</a><span>${mode}</span></div>${navigation}</div>
-      <article class="exercise" aria-labelledby="exercise-title"${!review && t.mode==="auto"?' aria-describedby="exercise-keys"':""}${review?"":' tabindex="-1"'}><header><h1 id="exercise-title" class="${heading.length>105?"long-title":""}">${h(heading)}</h1>
+      <article class="exercise" aria-labelledby="exercise-title"${!review && t.mode==="auto"?' aria-describedby="exercise-keys"':""}${review?"":' tabindex="-1"'}><header><h1 id="exercise-title" class="${heading.length>105?"long-title":""}">${V.taskText(heading)}</h1>
       ${!review && t.mode==="auto"?`<p id="exercise-keys" class="shortcut-hint">${shortcutHint}</p>`:""}</header>
       ${fullBrief?`<div class="writing-brief preserve">${h(m.instruction)}</div>`:""}${m.lengthHint?`<p class="length-hint">${h(m.lengthHint)}</p>`:""}
       ${m.requirements?`<details class="reading-source"><summary>Требования к работе</summary><div class="reading-text preserve">${h(m.requirements)}</div></details>`:""}
@@ -381,9 +381,16 @@
     values[i]=value;
     run.answers[t.id]=values;
   }
+  function recordPartCheck(run,t,i) {
+    const step=stepFor(run,t);
+    const status=R.partOutcomes(t,run)[i];
+    const history=step.lastCheck ||= {};
+    if (status !== "skipped" || !history[i]) history[i]={status,time:Date.now()};
+    step.checked[i]=true;
+  }
   function checkStep(run,t,i) {
     const step=stepFor(run,t);
-    step.checked[i]=true;
+    recordPartCheck(run,t,i);
     if(R.partIndices(t,run).every(j=>step.checked[j]))grade(run,t.id);
     save(run);
     refreshArea(run,".quick-verdict");
@@ -532,7 +539,7 @@
     if(t.mode==="auto"){
       if(step.drafts) delete step.drafts[step.at];
       savePart(run,t,step.at,"");
-      step.checked[step.at]=true;
+      recordPartCheck(run,t,step.at);
       if(R.partIndices(t,run).every(j=>step.checked[j]))grade(run,t.id);
     }
     if(main.querySelector("[data-source-sheet]")){save(run);refreshArea(run,".quick-verdict");return;}
@@ -576,7 +583,7 @@
     setMark(run,t.id,status);save(run);if(!C.groups?.refresh?.(run,".writing-check"))render();
   };
   handlers.submit=()=>{
-    const run=runNow();if(!run||run.finished)return;
+    const run=C.syncRun(C.path()[1]);if(!run||run.finished)return;
     for(const id of run.ids){
       if(!run.marks[id])grade(run,id);
     }
@@ -596,7 +603,7 @@
   };
   handlers.again=()=>{
     const run=runNow();
-    start(run.mode,run.title,run.ids,run.paperId,run.partScope,run.assignment);
+    start(run.mode,run.title,run.ids,run.paperId,run.partScope,run.assignment,run.fromStudentLink);
   };
   Object.assign(C,{labelFor,describe});
   C.sessionParts={interactive,material,currentQuotes,stepFor,partsFor};
@@ -604,7 +611,8 @@
     const el=e.target, slot=el.dataset.response;
     if(slot===undefined)return;
     const run=runNow();if(!run||run.finished)return;
-    const {t}=question(run,run.at);if(run.marks[t.id])return;
+    const t=byTask.get(el.dataset.answerTask)?.t;
+    if(!t || !run.ids.includes(t.id) || run.marks[t.id])return;
     if(el.matches("[data-text-answer]")) C.exerciseView?.syncInput?.(el);
     if(el.matches("textarea"))C.writingVolume?.update(el,t);
     if(slot==="text")run.answers[t.id]=el.value;

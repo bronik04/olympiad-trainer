@@ -2,6 +2,11 @@
 (function () {
   "use strict";
   const main = document.getElementById("main");
+  document.querySelector(".skip").addEventListener("click", event => {
+    event.preventDefault();
+    main.focus({preventScroll:true});
+    main.scrollIntoView({block:"start"});
+  });
   const school = document.documentElement.dataset.olympiad;
   const olympiads = window.OLYMPIAD_CATALOG;
   const olympiad = olympiads?.[school];

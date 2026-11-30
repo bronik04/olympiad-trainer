@@ -10,11 +10,18 @@
     reading:{name:"Опора в тексте",title:"Что об этом сказано в тексте?",hint:"Прочитайте утверждение и выберите ответ."}
   };
   const han=text=>'<span lang="zh-Hans">'+h(text)+'</span>';
+  function taskText(text, wrap=false) {
+    if (/\p{Script=Han}/u.test(text) && !/[\p{Script=Cyrillic}\p{Script=Latin}]/u.test(text)) return han(text);
+    const markup=h(text).replace(/\p{Script=Han}[\p{Script=Han}，。！？、；：“”《》]*/gu, word =>
+      '<span lang="zh-Hans">'+word+'</span>');
+    return wrap ? "<span>"+markup+"</span>" : markup;
+  }
   const readingLabels={"对":"Верно","不对":"Неверно","没说":"Не сказано"};
   function option(kind,text){
-    if(kind==="reading" && readingLabels[text]) return han(text)+" · "+h(readingLabels[text]);
+    if(kind==="reading" && readingLabels[text]) return "<span>"+han(text)+" · "+h(readingLabels[text])+"</span>";
     if(kind==="clock") return han(text.trim().replace(/[.。]+$/u,"").replace(/\s+/gu,""));
-    return kind==="pairs" || kind==="radical" ? han(text) : h(text);
+    if(kind==="pairs" || kind==="radical") return han(text);
+    return taskText(text,true);
   }
   function pair(part,right,reveal,previous){
     const left=part.pairWord || part.stem, context=part.pairContext;
@@ -44,10 +51,10 @@
     let out="", start=0;
     for(const {at,quote} of spans){
       if(at<start)continue;
-      out+=h(text.slice(start,at))+"<mark>"+h(quote)+"</mark>";
+      out+=taskText(text.slice(start,at))+"<mark>"+taskText(quote)+"</mark>";
       start=at+quote.length;
     }
-    return out+h(text.slice(start));
+    return out+taskText(text.slice(start));
   }
   function feedback(kind,part,solution,chosen){
     if(kind==="pairs") return chosen && chosen!==solution?"Ваш выбор — "+han(chosen):"";
@@ -60,5 +67,5 @@
     const quotes=evidence.quotes.map(quote=>han("«"+quote+"»")).join(" ");
     return h(readingLabels[solution]||solution)+" · "+h(evidence.note)+(quotes?'<br>'+quotes:'');
   }
-  C.visualPractice={descriptions,option,pair,clock,passage,feedback};
+  C.visualPractice={descriptions,taskText,option,pair,clock,passage,feedback};
 })();

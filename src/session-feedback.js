@@ -5,6 +5,13 @@
   const {R,byTask,h,button,taskCount,linkFile,localFile,runHref}=C;
   const F=C.practiceFormats, V=C.visualPractice;
   const decision = {correct:"Верно",wrong:"На повторение",self:"Ждёт самопроверки",skipped:"Без ответа",unavailable:"Нет записи",disputed:"Без оценки"};
+  function wordScore(t,run,checkedOnly=false) {
+    if (!t.wordScoreLimit) return "";
+    let indices=R.partIndices(t,run);
+    if (checkedOnly && !run.marks[t.id]) indices=indices.filter(i=>run.steps?.[t.id]?.checked?.[i]);
+    const {points}=R.evaluate(t,run.answers[t.id],indices);
+    return "Баллы за задание — "+points+" из "+t.wordScoreLimit;
+  }
   C.createSessionFeedback = function({model,partValue,labelFor,expected,conflict,describe,images}) {
     function reference(t) {
       const {p}=byTask.get(t.id);
@@ -15,8 +22,16 @@
       const list = links.map(rel => `<li>${linkFile(rel,null,rel===t.source?t.page:rel===t.keySource?t.keyPage:0)}</li>`).join("");
       return `<details class="ref-links"><summary>${links.length ? "Источники задания" : "Формулировка задания"}</summary>${wording}${list ? `<ul>${list}</ul>` : ""}</details>`;
     }
-    function verdict(t,i,value,format) {
+    function verdict(t,i,value,format,run) {
       if(conflict(t,i))return `<p class="quick-verdict" role="status"><strong>Расхождение в ключе · без оценки</strong><span>${h(model(t).parts[i].conflictNote || "Этот пункт исключён из автоматической оценки.")}</span></p>`;
+      if (t.wordScoreLimit) {
+        const {matched,unmatched}=R.wordMatches(t.parts[i],value);
+        const title=matched.length?"Зачтено — "+matched.join("、"):value?"Ответ не засчитан":"Пункт пропущен";
+        const tone=matched.length?"positive":value?"negative":"neutral";
+        const other=unmatched.length?"<span>Вне ключа тренажёра — "+h(unmatched.join("、"))+"</span>":"";
+        const score=run.mode==="practice" && !run.finished?"<span>"+h(wordScore(t,run,true))+"</span>":"";
+        return `<p class="quick-verdict ${tone}" role="status"><strong>${h(title)}</strong>${other}<span>Пример из ключа организаторов — ${h(t.parts[i].answer)}</span>${score}</p>`;
+      }
       const ok=R.partCorrect(t,i,value);
       if (t.parts[i].inputKind === "correction") {
         const result = ok ? "Верно" : value ? "Ответ не засчитан" : "Пункт пропущен";
@@ -46,7 +61,7 @@
       return `<p class="quick-verdict ${tone}" role="status"><strong>${message}</strong>${ok?"":`<span>Верный ответ — ${h(answer)}</span>`}${sentence}${fragmentNote}</p>`;
     }
     function studyNotes(t,showTranscript=true) {
-      return `${t.explanation?`<div class="preserve">${h(t.explanation)}</div>`:""}${images(t.keyImages,"Фрагмент официального решения")}${showTranscript && t.transcript && !t.origin?`<details><summary>Текст аудиозаписи</summary><div class="preserve">${h(t.transcript)}</div></details>`:""}${reference(t)}`;
+      return `${t.explanation?`<div class="preserve">${h(t.explanation)}</div>`:""}${images(t.keyImages,t.keyImageTitle || "Фрагмент официального решения")}${showTranscript && t.transcript && !t.origin?`<details><summary>Текст аудиозаписи</summary><div class="preserve">${h(t.transcript)}</div></details>`:""}${reference(t)}`;
     }
     function detailed(t,run,showTranscript=true) {
       const rows=R.partIndices(t,run).map(i=>{
@@ -54,7 +69,8 @@
         if(conflict(t,i))return `<li><b>${h(labelFor(t,i))}</b><span>Расхождение в ключе</span><span>${h(part.conflictNote || "Пункт исключён из оценки.")}</span></li>`;
         return `<li><b>${h(labelFor(t,i))}</b><span>${chosen?h(describe(part,[String(chosen)])):"Пропущено"}</span><strong class="${ok?"positive":chosen?"negative":"neutral"}">${ok?"Верно":"По ключу — "+h(describe(part,keys))}</strong></li>`;
       }).join("");
-      return `<details class="explanation"><summary>Разбор задания</summary><ol class="answer-review">${rows}</ol>${studyNotes(t,showTranscript)}</details>`;
+      const score=wordScore(t,run);
+      return `<details class="explanation"><summary>Разбор задания</summary>${score?"<p>"+h(score)+"</p>":""}<ol class="answer-review">${rows}</ol>${studyNotes(t,showTranscript)}</details>`;
     }
     function selfFeedback(t,run,showTranscript=true) {
       const status=run.marks[t.id]?.status;
@@ -84,7 +100,8 @@
         const {t}=byTask.get(id),m=run.marks[id]?.status||"skipped";
         const outcomes=R.responses(t,run), partial=outcomes.length>1 && outcomes.some(r=>r.status==="skipped") && outcomes.some(r=>r.status==="correct" || r.status==="wrong");
         const label=partial?"Верно "+outcomes.filter(r=>r.status==="correct").length+" · ошибок "+outcomes.filter(r=>r.status==="wrong").length+" · пропущено "+outcomes.filter(r=>r.status==="skipped").length:decision[m];
-        return `<a href="${runHref(run.id)}/review/${i}"><strong>${h(run.mode==="exam"?t.number:i+1)}</strong><span>${h(t.skill||t.topic)}</span><small class="status ${partial?"partial":m}">${label}</small></a>`;
+        const score=wordScore(t,run);
+        return `<a href="${runHref(run.id)}/review/${i}"><strong>${h(run.mode==="exam"?t.number:i+1)}</strong><span>${h(t.skill||t.topic)}</span><small class="status ${partial?"partial":m}">${label}${score?" · "+h(score):""}</small></a>`;
       }).join("")}</div><div class="result-actions">${C.compareLink(run)}${C.shareControls()}<a href="#/progress">Все мои попытки</a></div>`;
   }
 })();

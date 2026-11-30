@@ -120,7 +120,7 @@
     } else if (title === "Составьте предложение из частей") {
       view.label = "Предложение по-китайски";
       view.hint = "Нажимайте на слова по порядку или введите предложение с клавиатуры.";
-      view.words = row.prompt.replace(/[。.]$/u,"").split(/[\s,，、]+/u).filter(Boolean); view.stem = "";
+      view.words = row.sentenceFragments || row.prompt.replace(/[。.]$/u,"").split(/[\s,，、]+/u).filter(Boolean); view.stem = "";
     } else if (title === "Составьте предложение с указанной конструкцией") {
       const pair = row.prompt.match(/^(.+?)\s*[（(](.+?)[）)]\s*$/u);
       if (pair) { view.word = pair[1].trim(); view.construction = pair[2]; view.stem = ""; }

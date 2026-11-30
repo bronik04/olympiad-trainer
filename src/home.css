@@ -86,6 +86,7 @@ main:has(> .elo-home) { min-height: auto; padding-bottom: 0; }
 .org-choices label:has(:focus-visible) { outline: 2px solid var(--current); outline-offset: 3px; }
 .org-choices input:focus-visible { outline: none; }
 .org-choices strong, .org-choices small { display: block; }
+.school-short { display: none; }
 .org-choices strong { font: 700 clamp(25px,2.5vw,34px)/1 var(--font-display); letter-spacing: -.035em; text-wrap: balance; }
 .org-choices small { margin-top: 8px; font-size: .8rem; color: var(--muted); }
 .choose-grade { display: flex; justify-content: center; align-items: center; gap: 17px; padding: 21px 0 23px; }
@@ -93,11 +94,14 @@ main:has(> .elo-home) { min-height: auto; padding-bottom: 0; }
 .choose-grade .home-grades { margin: 0; }
 @media(max-width: 600px) {
   .chooser-heading { padding: 21px 0 14px; }
-  .org-choices { grid-template-columns: 1fr; gap: 8px; }
-  .org-choices label { padding: 12px 15px; align-items: center; }
+  .org-choices { gap: 6px; }
+  .org-choices label { min-height: 44px; padding: 7px 10px; align-items: center; gap: 5px; }
   .org-choices input { margin: 0; }
-  .org-choices strong { font-size: 25px; }
-  .org-choices small { margin-top: 4px; }
+  .org-choices strong, .org-choices small { display: none; }
+  .school-short { display: block; font-size: 1rem; line-height: 1.2; overflow-wrap: anywhere; }
   .choose-grade { display: block; text-align: center; padding: 15px 0 17px; }
   .choose-grade > span { display: block; font-size: .79rem; margin-bottom: 6px; }
+  .home-leaves article { padding: 12px 15px; }
+  .home-leaves p { display: none; }
+  .home-leaves a { margin-top: 8px; }
 }

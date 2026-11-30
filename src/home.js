@@ -21,8 +21,8 @@
   function entry(route, target = school) {
     return (target === here ? "" : schools[target].entry) + "#/" + route;
   }
-  function href(route) {
-    return entry(route + (["practice","archive"].includes(route) ? "/grade/" + encodeURIComponent(grade) : ""));
+  function href(route, target = school, selectedGrade = grade) {
+    return entry(route + (["practice","archive"].includes(route) ? "/grade/" + encodeURIComponent(selectedGrade || "all") : ""), target);
   }
   function homeRoute(target, selectedGrade) {
     return "home/" + encodeURIComponent(target) + "/" + encodeURIComponent(selectedGrade);
@@ -36,12 +36,15 @@
     let latest;
     const prefix = target + "-trainer:run:v1:";
     try {
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
+      for (const key of Object.keys(localStorage)) {
         if (!key?.startsWith(prefix)) continue;
         let run;
         try { run = JSON.parse(localStorage.getItem(key)); } catch { continue; }
-        if (run?.id && run.ids?.length && !run.finished && (!latest || run.updated > latest.updated)) latest = run;
+        if (!run?.id || !run.ids?.length || run.finished) continue;
+        let cursor;
+        try { cursor = JSON.parse(localStorage.getItem(target+"-trainer:cursor:v1:"+run.id)); } catch {}
+        run.updated = Math.max(run.updated || 0, cursor?.updated || 0);
+        if (!latest || run.updated > latest.updated) latest = run;
       }
     } catch { /* The chooser also works when local history is unavailable. */ }
     return latest;
@@ -89,10 +92,15 @@
     choose();
   });
 
+  let sectionGrade = "";
   app.updateMast = name => {
     const isHome = name === "home";
     const filterGrade = app.filters[name]?.grade;
-    if (!isHome) grade = availableGrade(here, filterGrade || grade);
+    if (isHome) sectionGrade = grade;
+    else if (name === "practice" || name === "archive") {
+      sectionGrade = filterGrade || "";
+      if (sectionGrade) grade = availableGrade(here, sectionGrade);
+    }
     const target = isHome ? school : here;
     const label = schools[target];
     const sub = isHome ? "Китайский язык" : label.short + " · Китайский язык";
@@ -102,7 +110,7 @@
     brand.setAttribute("aria-label","Олимпиадный тренажёр — на главную");
     document.title = isHome ? "Олимпиадный тренажёр · Китайский язык" : label.short + " · Олимпиадный тренажёр";
     for (const link of document.querySelectorAll(".mast nav a")) {
-      link.href = isHome ? href(link.dataset.route) : entry(link.dataset.route, here);
+      link.href = href(link.dataset.route, target, sectionGrade);
     }
     document.querySelector("footer > span").textContent = isHome ? "Олимпиадный тренажёр · Китайский язык" : label.name;
     document.querySelector("footer > a").href = entry("sources",target);
@@ -114,7 +122,7 @@
     grade = availableGrade(school, selectedGrade || grade);
     const cards = Object.entries(schools).map(([id,s]) => {
       const seasons = app.R.numeral(s.seasons,["учебный сезон","учебных сезона","учебных сезонов"]);
-      return '<label><input type="radio" name="olympiad" value="'+h(id)+'" '+(id===school?"checked":"")+'><span class="card-copy"><strong>'+h(s.name)+'</strong><small>'+h(s.short)+' · '+h(seasons)+'</small></span></label>';
+      return '<label><input type="radio" name="olympiad" aria-label="'+h(s.name)+'" value="'+h(id)+'" '+(id===school?"checked":"")+'><span class="card-copy"><strong>'+h(s.name)+'</strong><b class="school-short">'+h(s.short)+'</b><small>'+h(s.short)+' · '+h(seasons)+'</small></span></label>';
     }).join("");
     return `<div class="elo-home"><section class="home-heading chooser-heading"><h1>Выберите олимпиаду</h1></section>
       <fieldset class="org-choices"><legend class="visually-hidden">Олимпиада по китайскому языку</legend>${cards}</fieldset>

@@ -40,8 +40,6 @@
     const [route,id]=C.path(), round=route==="run"?runs.get(id):C.preparedRound();
     if(!round)return;
     const token=encode(round);
-    if(route==="run" && round.assignment!==token){round.assignment=token;C.save(round);}
-    if(route==="practice")round.assignment=token;
     const link=new URL(location.href);
     // A lesson opened from the offline archive can still be shared with a pupil.
     if(link.protocol==="file:"){
@@ -63,9 +61,11 @@
   pages.assignment=token=>{
     const round=decode(token);
     if(!round)return '<section class="empty"><h1>Задание по ссылке недоступно</h1><p>Попросите преподавателя прислать ссылку ещё раз.</p><a href="#/practice">Выбрать тренировку</a></section>';
-    const previous=[...runs.values()].filter(r=>r.assignment===token).sort((a,b)=>b.started-a.started || b.id.localeCompare(a.id))[0];
+    // Older attempts carry the same assignment token for sender and recipient.
+    // Their direct run links still work, but they cannot identify the pupil.
+    const previous=[...runs.values()].filter(r=>r.fromStudentLink && r.assignment===token).sort((a,b)=>b.started-a.started || b.id.localeCompare(a.id))[0];
     if(previous)location.replace(runHref(previous.id));
-    else C.start(round.mode,round.title,round.ids,round.paperId,round.partScope,token);
+    else C.start(round.mode,round.title,round.ids,round.paperId,round.partScope,token,true);
     return '<p role="status">Открываем задание…</p>';
   };
 })();

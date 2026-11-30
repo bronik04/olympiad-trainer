@@ -72,7 +72,7 @@
     let instructions=m.instruction;
     if(m.practiceFormat==="reading")instructions="Для каждого утверждения выберите ответ по тексту.";
     if(m.parts?.length>1 && instructions==="Прослушайте запись и ответьте на вопрос.")instructions="Прослушайте запись и выберите один ответ на каждый вопрос.";
-    const supplement=t.audio && passage(t)?'<div class="reading-text preserve">'+h(passage(t))+'</div>':"";
+    const supplement=t.audio && passage(t)?'<div class="reading-text preserve">'+C.visualPractice.taskText(passage(t))+'</div>':"";
     return '<section class="elo-task" data-elo-task="'+h(t.id)+'"><header><p class="preserve">'+h(instructions)+'</p></header>'+
       (m.lengthHint?'<p class="length-hint">'+h(m.lengthHint)+'</p>':"")+requirements+supplement+
       S.material(t,run,review,false)+'<div class="interactive">'+S.interactive(run,review,t,true)+'</div></section>';
@@ -89,8 +89,8 @@
     if(group.kind==="missing")return '<p class="resource-note">'+h(t.note || "Аудиозапись отсутствует в архиве этого комплекта.")+'</p>';
     const guided=!review && run.mode==="practice" && t.layout.practiceFormat==="reading";
     return (group.kind==="transcript"?'<h2 class="elo-transcript-label">Расшифровка организаторов</h2>':"")+
-      '<div class="source-passage preserve" data-elo-passage'+(guided?' data-guided-passage':"")+' lang="zh-Hans">'+
-      (guided?C.visualPractice.passage(group.text,S.currentQuotes(t,run)):h(group.text))+'</div>';
+      '<div class="source-passage preserve" data-elo-passage'+(guided?' data-guided-passage':"")+'>'+
+      (guided?C.visualPractice.passage(group.text,S.currentQuotes(t,run)):C.visualPractice.taskText(group.text))+'</div>';
   }
   function navContents(t,run){
     return '<div class="elo-nav-letters">'+indices(t,run).map(i=>{

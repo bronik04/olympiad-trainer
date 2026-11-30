@@ -81,7 +81,7 @@
     const finish=review?"":button("finish",run.mode==="exam"?"Сдать вариант":"Завершить раунд","plain");
     const stage=p.stage==="Заключительный"?"Финал":"Отбор";
     const range=task(members[0]).number+(members.length>1?"–"+task(members.at(-1)).number:"");
-    const orig=C.linkFile(t.source,t.sourceIncludesAnswers?"Бланк с ответами ↗":"Открыть бланк ↗",t.page);
+    const orig=C.exerciseView.sourceLink(t,run,members);
     const hint=review?"Выберите пропуск, чтобы увидеть результат и верный ответ.":
       "Выберите пропуск и нажмите на идиому или её цифру. Ответ можно заменить"+(run.mode==="exam"?" до сдачи варианта.":" до проверки.");
     return '<div class="source-work"><div class="lesson-top"><div><a href="'+route+'">'+(review?"К результатам":run.mode==="exam"?"К вариантам":"К темам")+'</a><span>'+h(mode)+'</span></div>'+navigation+'</div>'+
@@ -91,7 +91,7 @@
       '<section class="idiom-bank" aria-labelledby="idiom-bank-title"><div class="idiom-bank-head"><h2 id="idiom-bank-title">Идиомы</h2><span data-idiom-active>Для пропуска '+t.display.gap+'</span></div>'+
       '<div class="idiom-options">'+bank(run,t)+'</div><p class="idiom-feedback" role="status">'+feedback(run,t)+'</p><div data-idiom-note>'+ (locked(run,t)?C.solutionNote(t,0,value(run,t)):"")+'</div></section></div>'+
       '<div class="idiom-actions">'+check+'<span class="source-count">Заполнено <b>'+members.filter(id=>answered(run,task(id))).length+'</b> из '+members.length+'</span></div>'+
-      '<div class="lesson-turn"><div>'+prev+'</div><div>'+next+'</div></div></article><div class="idiom-foot">'+(orig||'<a href="#/sources">Источники СПбГУ</a>')+finish+'</div></div>';
+      '<div class="lesson-turn"><div>'+prev+'</div><div>'+next+'</div></div></article><div class="idiom-foot"><span data-group-source>'+orig+'</span>'+finish+'</div></div>';
   }
 
   function paint(run) {
@@ -109,6 +109,7 @@
     body.querySelector(".idiom-feedback").innerHTML=feedback(run,t);
     body.querySelector("[data-idiom-note]").innerHTML=locked(run,t)?C.solutionNote(t,0,value(run,t)):"";
     const ids=entries.map(el=>run.ids[gapIndex(el)]);
+    main.querySelector("[data-group-source]").innerHTML=C.exerciseView.sourceLink(t,run,ids);
     body.querySelector(".source-count b").textContent=ids.filter(id=>answered(run,task(id))).length;
     const check=body.querySelector('[data-do="idiom-check"]');
     if (check) check.disabled=!canCheck(run,ids);

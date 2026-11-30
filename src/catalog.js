@@ -186,7 +186,7 @@
   handlers.practice=()=>{
     const round=prepare(practicePool().groups);
     if(!round)return;
-    start("practice",round.title,round.ids,null,null,round.assignment);
+    start("practice",round.title,round.ids);
     prepared=null;
   };
   C.preparedRound=()=>prepare(practicePool().groups);

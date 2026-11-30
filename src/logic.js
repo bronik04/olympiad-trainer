@@ -38,8 +38,16 @@
       return (syllable.slice(0,at) + marks[Number(digit)] + syllable.slice(at)).normalize("NFC");
     }).replace(/[\s'’]+/g,"");
   }
+  function wordMatches(part, answer) {
+    const keys = new Set([part.answer, ...(part.accepted || [])].map(normalized));
+    const words = new Set(normalized(answer).split(/[\s,;、/|。.!?]+/u).filter(Boolean));
+    const matched = [], unmatched = [];
+    for (const word of words) (keys.has(word) ? matched : unmatched).push(word);
+    return {matched, unmatched};
+  }
   function partCorrect(task, index, answer) {
     const part = task.parts[index];
+    if (task.wordScoreLimit) return wordMatches(part, answer).matched.length > 0;
     if (part.textInput && part.inputKind === "regionCapital") {
       const value = normalized(answer);
       return [part.answer, ...(part.accepted || [])].some(key => {
@@ -69,6 +77,15 @@
   }
   function evaluate(task, answer, indices) {
     if (task.mode !== "auto") return null;
+    if (task.wordScoreLimit) {
+      const lists = task.parts.map((part, i) => wordMatches(part, answer?.[i]).matched);
+      const selected = indices ? indices.map(i => lists[i]) : lists;
+      const points = Math.min(task.wordScoreLimit, new Set(selected.flat()).size);
+      // A repeat of individual prompts can be completed with one word for each selected prompt.
+      const scoped = selected.length > 0 && selected.length < lists.length;
+      const correct = points === task.wordScoreLimit || (scoped && selected.every(words => words.length));
+      return {correct, details:lists.map(words => words.length > 0), points};
+    }
     if (task.parts?.length) {
       const details = task.parts.map((part, i) => {
         const label = task.layout?.parts?.[i]?.label || part.label;
@@ -242,11 +259,19 @@ function choiceText(task, label, value) {
   // Skipping a later drill does not erase an answer already checked in another attempt.
   function responseHistory(runs,bank) {
     const latest=new Map();
-    for(const run of runs) for(const [id,mark] of Object.entries(run.marks)) {
+    for(const run of runs) for(const id of run.ids) {
       const task=bank.get(id)?.t;
-      if(!task)continue;
-      const time=mark.time ?? run.updated ?? 0;
-      for(const {i,status} of responses(task,run)) {
+      const mark=run.marks[id];
+      const step=run.mode==="practice" ? run.steps?.[id] : null;
+      if(!task || (!mark && !step))continue;
+      for(const response of responses(task,run)) {
+        const {i}=response;
+        const check=step?.lastCheck?.[i];
+        if (!mark && !check && !step?.checked?.[i]) continue;
+        // A retry unlocks the field. Keep its last verdict while a new answer is drafted.
+        const useCheck=check && (step.checked?.[i] || !mark || response.status==="skipped");
+        const status=useCheck ? check.status : response.status;
+        const time=useCheck ? check.time : (mark?.time ?? run.updated ?? 0);
         if(!["correct","wrong","skipped"].includes(status))continue;
         const key=id+"/"+i, prev=latest.get(key);
         if(!prev || (status!=="skipped" && (prev.status==="skipped" || time>=prev.time)))latest.set(key,{id,i,time,status});
@@ -283,7 +308,7 @@ function choiceText(task, label, value) {
     }
     return marks;
   }
-  const api = {responses, responseSummary, responsePlan, responseHistory, partCorrect, plural, numeral, year, matches, normalized, evaluate, hasAnswer, filled, sample, mixedSample, category, choiceText, summary, latestMarks, partIndices, partOutcomes, autoStatus, learningProgress};
+  const api = {responses, responseSummary, responsePlan, responseHistory, partCorrect, wordMatches, plural, numeral, year, matches, normalized, evaluate, hasAnswer, filled, sample, mixedSample, category, choiceText, summary, latestMarks, partIndices, partOutcomes, autoStatus, learningProgress};
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else scope.OlympiadRules = scope.EloRules = api;
 })(globalThis);

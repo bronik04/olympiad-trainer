@@ -155,12 +155,11 @@
     const pageItems=split?sections[active].items:sections.flatMap(section=>section.items);
     const pageIds=pageItems.filter(({q})=>!excluded(q)).map(({q})=>q.id);
     const mapLabel=(pageItems.length===1?"Вопрос ":"Вопросы ")+rangeLabel(pageItems);
-    const doc=C.linkFile(t.source,t.sourceIncludesAnswers?"Бланк с ответами ↗":"Открыть бланк ↗",t.page);
-    const sourceLink=group.kind==="audio" && run.mode==="exam" && !run.finished && t.sourceIncludesAnswers?"":doc||'<a href="#/sources">Источники СПбГУ</a>';
+    const sourceLink=C.exerciseView.sourceLink(t,run,members.filter(id=>!excluded(getTask(id))));
     const map='<aside class="source-side source-group-map"><button type="button" class="source-map-toggle" data-do="source-map-toggle" aria-expanded="false" aria-controls="source-map-panel"><span>'+
       h(mapLabel)+' · <span data-page-answered>'+completedCount(run,pageIds)+'</span> из '+pageIds.length+'</span></button>'+
       '<div id="source-map-panel"><h2>Вопросы</h2><nav aria-label="Перейти к вопросу">'+links+'</nav><p class="source-count" aria-live="polite">Отвечено <b>'+completed+'</b> из '+count+'</p>'+
-      sourceLink+(review?"":button("finish",run.mode==="exam"?"Сдать вариант":"Завершить раунд","plain"))+'</div></aside>';
+      '<span data-group-source>'+sourceLink+'</span>'+(review?"":button("finish",run.mode==="exam"?"Сдать вариант":"Завершить раунд","plain"))+'</div></aside>';
     return '<div class="source-work"><div class="lesson-top"><div><a href="'+route+'">'+(review?"К результатам":run.mode==="exam"?"К вариантам":"К темам")+'</a><span>'+h(mode)+'</span></div>'+navigation+'</div>'+
       '<div class="source-layout'+(split?' source-layout-split':'')+'">'+map+'<article class="exercise spbu-card source-sheet" data-source-sheet '+(split?'data-source-page="'+(active+1)+'" ':"")+'tabindex="-1" aria-labelledby="exercise-title"><header><h1 id="exercise-title">'+head+'</h1><p>'+h(stage+" "+R.year(p.year)+" · "+p.variant+" · "+C.gradeName(p.grade))+pageNumber+'</p></header>'+
       sourcePanel(group,t,run)+questions+'<div class="lesson-turn"><div>'+prev+'</div><div>'+next+'</div></div></article></div></div>';
@@ -232,7 +231,9 @@
     }
     const filled=answered(run,t.id), side=main.querySelector(".source-side");
     side.querySelector('[data-value="'+i+'"]').classList.toggle("filled",filled);
-    side.querySelector(".source-count b").textContent=completedCount(run,byId.get(t.id).ids.filter(id=>run.ids.includes(id)));
+    const members=byId.get(t.id).ids.filter(id=>run.ids.includes(id) && !excluded(getTask(id)));
+    side.querySelector(".source-count b").textContent=completedCount(run,members);
+    if (check) side.querySelector("[data-group-source]").innerHTML=C.exerciseView.sourceLink(t,run,members);
     side.querySelector("[data-page-answered]").textContent=completedCount(run,rows().map(r=>run.ids[indexOf(r)]));
     const cell=main.querySelector('.question-map .cell[data-value="'+i+'"]');
     if (cell) {
